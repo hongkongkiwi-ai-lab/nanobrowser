@@ -61,6 +61,8 @@ import { checkSave } from '@src/agent/save-file';
 import { conversationMarkdown, exportName } from '@src/agent/export';
 import { isBlockedSite, quote } from '@src/browser-control';
 import { clearShortcuts, isStartUrl, listShortcuts } from '@src/store/shortcuts';
+import { clearPlaybooks, getPlaybook, markPlaybookRun } from '@src/store/playbooks';
+import { draftPlaybook } from './playbooks';
 import { checkMemory, memoryStorage } from '@src/store/memory';
 import { routinesStorage } from '@src/store/routines';
 import { activePersona, personasStorage } from '@src/store/personas';
@@ -599,6 +601,24 @@ export class RunManager {
       }
       case 'screenshot-tab':
         return this.#screenshotTab(connection, command.tabId, command.conversationId);
+      case 'draft-playbook': {
+        try {
+          const base = command.baseId ? await getPlaybook(command.baseId) : undefined;
+          const draft = await draftPlaybook(command.conversationId, base);
+          this.journal.direct(command.conversationId, connection.sink, {
+            type: 'playbook-draft',
+            requestId: command.requestId,
+            draft,
+          });
+        } catch (error) {
+          this.journal.direct(command.conversationId, connection.sink, {
+            type: 'playbook-draft',
+            requestId: command.requestId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+        return;
+      }
       case 'edit':
       case 'restart':
         return this.#rebranch(connection, command.conversationId, command.type, command.entryId, command.text);
@@ -827,6 +847,7 @@ export class RunManager {
       for (const c of await listConversations()) await this.#delete(c.id, false);
       await deleteEverything();
       await clearShortcuts();
+      await clearPlaybooks();
       await memoryStorage.set([]);
       await routinesStorage.set([]);
       await personasStorage.set({ activeId: null, items: [] });
@@ -904,7 +925,10 @@ export class RunManager {
     if (startUrl) {
       await this.permissions.ready();
       if (!isStartUrl(startUrl) || isBlockedSite(startUrl, this.permissions.blockedSites())) {
-        this.journal.direct(command.conversationId, connection.sink, { type: 'error', message: 'shortcut.blocked' });
+        this.journal.direct(command.conversationId, connection.sink, {
+          type: 'error',
+          message: command.playbookId ? 'playbook.blocked' : 'shortcut.blocked',
+        });
         return;
       }
     }
@@ -974,6 +998,7 @@ export class RunManager {
     // What happened to the files is said after the message they came with.
     for (const warning of warnings) await this.#notice(conversationId, warning, 'warn');
     if (startUrl) await openStartPage(command.tabId, startUrl);
+    if (command.playbookId) await markPlaybookRun(command.playbookId).catch(() => undefined);
     // The run takes the pair this message carried, whatever was chosen since.
     this.#launch(
       conversationId,
