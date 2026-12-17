@@ -18,7 +18,7 @@ import type { DebtEntry } from './completion';
 import { Guards } from './guards';
 import { contextThreshold, elisionChunk, hardLimit, planElision } from './elision';
 import { runCompaction, runShorten } from './compaction';
-import { compactToolResult, readToolOutput } from './tool-output';
+import { compactLines, compactToolResult, readToolOutput } from './tool-output';
 import { attachmentBytes, attachmentParts, readAttachment } from './attachments';
 import { learnFrom, turnEffort } from './run';
 import type { ResolvedModel } from './run';
@@ -70,8 +70,8 @@ export interface LoopOptions {
   signal: AbortSignal;
   emit: (event: AgentEvent) => void;
   turnCap: number;
-  /** Compact tool results and keep the rest for read_tool_output. */
-  tokenSaver?: boolean;
+  /** Which token savers are on: trim result lines, cap long results, shorten the first outline. */
+  tokenSaver?: { trim: boolean; cap: boolean; outline: boolean };
   /** Dry run: page actions are not dispatched; the model gets a preview line for each. */
   dryRun?: boolean;
   /** Single-tab mode: the agent may not open, close or switch tabs. */
@@ -442,7 +442,7 @@ export class AgentLoop {
     if (!result.ok) return;
     this.#seen.set(active.tabId, active.url);
     // Kept within budget: a share of the window, at 4 characters a token.
-    const budget = this.options.tokenSaver
+    const budget = this.options.tokenSaver?.outline
       ? Math.max(1_000, Math.min(15_000, this.options.model.profile.contextWindow * 4 * 0.1))
       : Math.max(2_000, Math.min(30_000, this.options.model.profile.contextWindow * 4 * 0.2));
     const outline = cutText(result.text, budget, '… the outline was cut; take a snapshot to see more.');
@@ -574,9 +574,13 @@ export class AgentLoop {
       if (verdict.stop) this.#guardStop ??= { reason: verdict.stop, guard: verdict.guard ?? 'errors' };
     }
     const image = await this.#withThumb(this.#screenshotImage(outcome));
-    const text = this.options.tokenSaver
-      ? compactToolResult(outcome.call.toolName, outcome.text)
-      : cutText(outcome.text, RESULT_CAP, `… the result was cut at ${RESULT_CAP} characters.`);
+    const saver = this.options.tokenSaver;
+    let text: string;
+    if (saver?.cap) text = compactToolResult(outcome.call.toolName, outcome.text, undefined, saver.trim);
+    else {
+      const body = saver?.trim ? compactLines(outcome.text) : outcome.text;
+      text = cutText(body, RESULT_CAP, `… the result was cut at ${RESULT_CAP} characters.`);
+    }
     // A nudge is the extension's own line on the result that caused it, outside any boundary.
     return { ...outcome, ...(image ? { image } : {}), text: [text, ...notes].join('\n') };
   }

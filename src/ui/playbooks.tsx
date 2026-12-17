@@ -109,6 +109,8 @@ export function PlaybookEditor({ initial, onDone }: { initial: PlaybookDraftInpu
           <option value="">{t('playbook.keep')}</option>
           <option value="ask">{t('composer.modeAsk')}</option>
           <option value="auto">{t('composer.modeAuto')}</option>
+          <option value="dry">{t('composer.modeDry')}</option>
+          <option value="guide">{t('composer.modeGuide')}</option>
         </Select>
       </Field>
       {error ? (

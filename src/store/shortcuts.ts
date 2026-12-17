@@ -4,6 +4,7 @@
 // indentation, and quoted strings.
 import { db } from './db';
 import { newId } from './conversations';
+import { isPermissionMode } from './types';
 import type { ModelRef, PermissionMode, StoredShortcut } from './types';
 
 export interface Shortcut {
@@ -128,7 +129,7 @@ export function parseSkillMd(text: string): Shortcut | null {
     text: match[2].replace(/\s+$/, ''),
     ...(str(yaml['disable-model-invocation']) === 'false' ? { expose: true } : {}),
     ...(startUrl && isStartUrl(startUrl) ? { startUrl } : {}),
-    ...(mode === 'ask' || mode === 'auto' ? { mode } : {}),
+    ...(isPermissionMode(mode) ? { mode } : {}),
     ...(provider && model ? { model: { providerId: provider, model } } : {}),
   };
 }

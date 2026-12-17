@@ -4,6 +4,7 @@ import { activeBranch, getConversation } from '@src/store/conversations';
 import { checkPlaybook, slugName, PLAYBOOK_TEXT_MAX } from '@src/store/playbooks';
 import type { Playbook, PlaybookDraft, SavedPlaybook } from '@src/store/playbooks';
 import type { DisplayEntry } from '@src/ui/protocol';
+import { isPermissionMode } from '@src/store/types';
 import type { PermissionMode } from '@src/store/types';
 import { DESCRIPTION_MAX, isStartUrl } from '@src/store/shortcuts';
 import { toDisplay } from '@src/agent/display';
@@ -15,7 +16,7 @@ const TRANSCRIPT_MAX = 18_000;
 const SYSTEM = `You write Playbooks for a browser automation agent. A Playbook is a compact set of instructions that lets the agent repeat a task in a later conversation without the old chat history.
 
 Respond with only one JSON object with these keys:
-{"name":"slug","description":"one sentence on when to use it","startUrl":"https://... or empty","mode":"ask or auto","text":"the instructions"}
+{"name":"slug","description":"one sentence on when to use it","startUrl":"https://... or empty","mode":"ask, auto, dry or guide","text":"the instructions"}
 
 Rules:
 - Capture the user's task, constraints, sites, verified steps, inputs and success checks from the conversation.
@@ -132,8 +133,7 @@ export function parsePlaybookDraft(reply: string, fallback: DraftFallback): Play
   const rawUrl = stringField(obj, 'startUrl', 'start_url', 'start-url') || base?.startUrl || '';
   const startUrl = rawUrl && isStartUrl(rawUrl) ? rawUrl : undefined;
   const rawMode = stringField(obj, 'mode');
-  const mode: PermissionMode | undefined =
-    rawMode === 'ask' || rawMode === 'auto' ? rawMode : (base?.mode ?? fallback.mode);
+  const mode: PermissionMode | undefined = isPermissionMode(rawMode) ? rawMode : (base?.mode ?? fallback.mode);
   return {
     name,
     description,

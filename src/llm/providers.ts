@@ -12,6 +12,8 @@ export type ProviderKind =
   | 'openai'
   | 'gemini'
   | 'openai-compatible'
+  | 'anthropic-compatible'
+  | 'gemini-compatible'
   | 'ollama'
   | 'lmstudio'
   | 'openrouter'
@@ -222,13 +224,25 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
   const { kind, modelName, apiKey } = spec;
   const fetch = options.fetch;
   switch (kind) {
-    case 'anthropic': {
+    case 'anthropic':
+    case 'anthropic-compatible': {
       const baseURL = anthropicBaseUrl(spec.baseUrl);
+      if (kind === 'anthropic-compatible' && !baseURL) {
+        const refused = createAnthropic({
+          apiKey: 'none',
+          baseURL: 'https://example.invalid',
+          fetch: () => Promise.reject(new Error('Anthropic-compatible needs a base URL.')),
+        });
+        return { spec, model: refused(modelName) };
+      }
       const anthropic = createAnthropic({
         apiKey,
         ...(baseURL ? { baseURL } : {}),
         // The service worker sends an Origin header, so Anthropic requires this opt-in for browser access.
-        headers: { 'anthropic-dangerous-direct-browser-access': 'true' },
+        headers: {
+          'anthropic-dangerous-direct-browser-access': 'true',
+          ...(spec.headers ?? {}),
+        },
         fetch,
       });
       // The prompt cache, switched on for the whole request: the API places the breakpoint itself.
@@ -238,8 +252,23 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
         providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
       };
     }
-    case 'gemini': {
-      const google = createGoogle({ apiKey, ...(spec.baseUrl ? { baseURL: spec.baseUrl } : {}), fetch });
+    case 'gemini':
+    case 'gemini-compatible': {
+      const baseURL = spec.baseUrl?.trim().replace(/\/+$/, '');
+      if (kind === 'gemini-compatible' && !baseURL) {
+        const refused = createGoogle({
+          apiKey: 'none',
+          baseURL: 'https://example.invalid',
+          fetch: () => Promise.reject(new Error('Gemini-compatible needs a base URL.')),
+        });
+        return { spec, model: refused(modelName) };
+      }
+      const google = createGoogle({
+        apiKey,
+        ...(baseURL ? { baseURL } : {}),
+        ...(spec.headers ? { headers: spec.headers } : {}),
+        fetch,
+      });
       return { spec, model: google(modelName) };
     }
     case 'openai': {

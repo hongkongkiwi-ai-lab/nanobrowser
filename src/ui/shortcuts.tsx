@@ -116,6 +116,8 @@ export function ShortcutEditor({
             <option value="">{t('shortcut.keep')}</option>
             <option value="ask">{t('composer.modeAsk')}</option>
             <option value="auto">{t('composer.modeAuto')}</option>
+            <option value="dry">{t('composer.modeDry')}</option>
+            <option value="guide">{t('composer.modeGuide')}</option>
           </Select>
         </Field>
         <Field label={t('shortcut.model')}>

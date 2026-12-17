@@ -12,6 +12,7 @@ import { ShortcutsSection } from './ShortcutsSection';
 import { PlaybooksSection } from './PlaybooksSection';
 import { RoutinesSection } from './RoutinesSection';
 import { MemorySection } from './MemorySection';
+import { HistorySection } from './HistorySection';
 import { DataSection } from './DataSection';
 import { AboutSection } from './AboutSection';
 import { Logo } from '@src/ui/icons';
@@ -25,6 +26,7 @@ const SECTIONS: Array<{ id: string; label: MessageKey; render: () => JSX.Element
   { id: 'playbooks', label: 'settings.nav.playbooks', render: () => <PlaybooksSection /> },
   { id: 'routines', label: 'settings.nav.routines', render: () => <RoutinesSection /> },
   { id: 'memory', label: 'settings.nav.memory', render: () => <MemorySection /> },
+  { id: 'history', label: 'settings.nav.history', render: () => <HistorySection /> },
   { id: 'data', label: 'settings.nav.data', render: () => <DataSection /> },
   { id: 'about', label: 'settings.nav.about', render: () => <AboutSection /> },
 ];

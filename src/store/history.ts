@@ -1,5 +1,5 @@
 // Version history: snapshots of settings, personas, saved notes and routines, stored in chrome.storage.local.
-// The worker records a snapshot after any of them changes; the user restores one in Settings → Data.
+// The worker records a snapshot after any of them changes; the user restores one in Settings → History.
 import { createStorage } from './storage';
 import { listShortcuts, restoreShortcuts } from './shortcuts';
 import type { StoredShortcut } from './types';

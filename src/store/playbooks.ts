@@ -3,6 +3,7 @@
 import { db } from './db';
 import { newId } from './conversations';
 import { DESCRIPTION_MAX, isStartUrl, NAME_MAX } from './shortcuts';
+import { isPermissionMode } from './types';
 import type { PermissionMode, StoredPlaybook } from './types';
 
 export interface Playbook {
@@ -70,7 +71,7 @@ function read(stored: unknown): SavedPlaybook | null {
   if (typeof v.name !== 'string' || !NAME.test(v.name) || v.name.length > NAME_MAX) return null;
   if (typeof v.text !== 'string' || !v.text.trim()) return null;
   const startUrl = typeof v.startUrl === 'string' && isStartUrl(v.startUrl) ? v.startUrl : undefined;
-  const mode = v.mode === 'ask' || v.mode === 'auto' ? v.mode : undefined;
+  const mode = isPermissionMode(v.mode) ? v.mode : undefined;
   const sources = Array.isArray(v.sourceConversationIds)
     ? v.sourceConversationIds.filter((id): id is string => typeof id === 'string' && !!id)
     : [];
@@ -125,7 +126,7 @@ export async function savePlaybook(
     description: input.description.trim(),
     text: input.text.trim(),
     ...(startUrl && isStartUrl(startUrl) ? { startUrl } : {}),
-    ...(input.mode === 'ask' || input.mode === 'auto' ? { mode: input.mode } : {}),
+    ...(isPermissionMode(input.mode) ? { mode: input.mode } : {}),
     sourceConversationIds: sources,
     version: existing ? existing.version + 1 : 1,
     createdAt: existing?.createdAt || now,

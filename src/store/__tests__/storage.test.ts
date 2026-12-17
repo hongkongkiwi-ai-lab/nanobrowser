@@ -54,7 +54,7 @@ describe('createStorage', () => {
     const merged = mergeSettings({
       turnCap: 'many',
       jevThreshold: 99,
-      guideMode: 'yes',
+      tokenSaverTrim: 'yes',
       defaultMode: 'turbo',
       theme: 'neon',
       uiLanguage: 'fr',
@@ -64,7 +64,7 @@ describe('createStorage', () => {
     });
     expect(merged.turnCap).toBe(DEFAULT_SETTINGS.turnCap);
     expect(merged.jevThreshold).toBe(0.99);
-    expect(merged.guideMode).toBe(false);
+    expect(merged.tokenSaverTrim).toBe(DEFAULT_SETTINGS.tokenSaverTrim);
     expect(merged.defaultMode).toBe('ask');
     expect(merged.theme).toBe('system');
     expect(merged.uiLanguage).toBe('auto');
@@ -73,6 +73,9 @@ describe('createStorage', () => {
     expect(merged.voiceModel).toEqual({ providerId: 'p', model: 'm' });
     expect(mergeSettings({ turnCap: -5 }).turnCap).toBe(1);
     expect(mergeSettings('bad').turnCap).toBe(DEFAULT_SETTINGS.turnCap);
+    expect(mergeSettings({ defaultMode: 'guide' }).defaultMode).toBe('guide');
+    expect(mergeSettings({ defaultMode: 'ask', dryRun: true }).defaultMode).toBe('dry');
+    expect(mergeSettings({ defaultMode: 'ask', guideMode: true }).defaultMode).toBe('guide');
   });
 
   it('keeps well-formed providers and drops damaged entries and model rows', () => {

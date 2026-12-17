@@ -6,6 +6,7 @@ import { websiteUrl } from '@src/ui/links';
 
 export function AboutSection() {
   const manifest = chrome.runtime.getManifest();
+  const forkRepo = import.meta.env.WXT_FORK_REPO || '';
   return (
     <div className="flex flex-col gap-6">
       <h2 className="sr-only">{t('settings.nav.about')}</h2>
@@ -18,6 +19,18 @@ export function AboutSection() {
             nanobrowser.ai
           </a>
         </p>
+        {forkRepo ? (
+          <p className="text-sm">
+            {t('about.fork')}{' '}
+            <a
+              className="text-nb-link underline"
+              href={`https://github.com/${forkRepo}`}
+              target="_blank"
+              rel="noreferrer">
+              {forkRepo}
+            </a>
+          </p>
+        ) : null}
       </SettingsCard>
       <SettingsCard title={t('about.licences')}>
         <ul className="flex flex-col gap-1 text-sm">

@@ -2,7 +2,12 @@
 import type { ReasoningEffort, WireEffort } from '../llm/catalogue';
 import type { ProviderKind } from '../llm/providers';
 
-export type PermissionMode = 'ask' | 'auto';
+export type PermissionMode = 'ask' | 'auto' | 'dry' | 'guide';
+
+/** Whether a stored or received value is a permission mode. */
+export function isPermissionMode(value: unknown): value is PermissionMode {
+  return value === 'ask' || value === 'auto' || value === 'dry' || value === 'guide';
+}
 
 /** Custom instructions: at most this many characters reach the system prompt. */
 export const CUSTOM_INSTRUCTIONS_MAX = 1500;

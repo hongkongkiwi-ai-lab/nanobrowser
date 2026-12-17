@@ -1547,10 +1547,15 @@ export class RunManager {
           : decision
             ? (state: string) => decisionShouldFinish(decision.chat, state, controller.signal)
             : undefined;
+        const tokenSaver = settings.tokenSaver
+          ? { trim: settings.tokenSaverTrim, cap: settings.tokenSaverCap, outline: settings.tokenSaverOutline }
+          : undefined;
+        const dryRun = conversation.mode === 'dry';
+        const guideMode = conversation.mode === 'guide';
         const tools = toolsForRun({
           vision: model.profile.vision,
           skills,
-          agentTools: settings.tokenSaver ? [READ_TOOL_OUTPUT_TOOL] : [],
+          agentTools: settings.tokenSaver && settings.tokenSaverCap ? [READ_TOOL_OUTPUT_TOOL] : [],
         });
         const loop = new AgentLoop({
           conversationId,
@@ -1564,9 +1569,9 @@ export class RunManager {
             skills,
             memories,
             persona: persona ? { name: persona.name, instructions: persona.instructions } : undefined,
-            tokenSaver: settings.tokenSaver,
-            guideMode: settings.guideMode,
-            dryRun: settings.dryRun,
+            tokenSaver: settings.tokenSaver && settings.tokenSaverGuide,
+            guideMode,
+            dryRun,
             singleTab: settings.singleTab,
           }),
           tools,
@@ -1576,10 +1581,10 @@ export class RunManager {
           signal: controller.signal,
           emit: event => this.emit(conversationId, event),
           turnCap: settings.turnCap,
-          tokenSaver: settings.tokenSaver,
-          dryRun: settings.dryRun,
+          tokenSaver,
+          dryRun,
           singleTab: settings.singleTab,
-          ...(settings.guideMode ? { guide: (call: ToolCallRequest) => showGuide(session, call) } : {}),
+          ...(guideMode ? { guide: (call: ToolCallRequest) => showGuide(session, call) } : {}),
           ...(shouldFinish ? { finishCheck: { shouldFinish } } : {}),
           thumbnail,
           agentTool: (call, signal) => this.#agentTool(conversationId, call, signal),

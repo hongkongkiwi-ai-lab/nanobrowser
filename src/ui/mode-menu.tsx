@@ -6,11 +6,13 @@ import { CheckIcon, ChevronIcon } from './icons';
 
 const MODES: Array<{
   mode: PermissionMode;
-  name: 'composer.modeAskShort' | 'composer.modeAutoShort';
-  description: 'composer.modeAsk' | 'composer.modeAuto';
+  name: 'composer.modeAskShort' | 'composer.modeAutoShort' | 'composer.modeDryShort' | 'composer.modeGuideShort';
+  description: 'composer.modeAsk' | 'composer.modeAuto' | 'composer.modeDry' | 'composer.modeGuide';
 }> = [
   { mode: 'ask', name: 'composer.modeAskShort', description: 'composer.modeAsk' },
   { mode: 'auto', name: 'composer.modeAutoShort', description: 'composer.modeAuto' },
+  { mode: 'dry', name: 'composer.modeDryShort', description: 'composer.modeDry' },
+  { mode: 'guide', name: 'composer.modeGuideShort', description: 'composer.modeGuide' },
 ];
 
 /**

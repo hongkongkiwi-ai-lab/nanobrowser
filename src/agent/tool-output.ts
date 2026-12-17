@@ -1,6 +1,6 @@
 // Token savers: collapse noise in tool output, and keep the full text of a trimmed result so the agent can read more
 // with `read_tool_output` instead of sending it all on every turn.
-export const TOKEN_SAVER_CAP = 4_000;
+export const TOKEN_SAVER_CAP = 8_000;
 export const READ_MAX = 12_000;
 const KEEP_OUTPUTS = 30;
 
@@ -37,8 +37,8 @@ export function saveOutput(tool: string, text: string): string {
 }
 
 /** A trimmed result and the note that says where the rest is. */
-export function compactToolResult(tool: string, raw: string, cap = TOKEN_SAVER_CAP): string {
-  const compact = compactLines(raw);
+export function compactToolResult(tool: string, raw: string, cap = TOKEN_SAVER_CAP, trim = true): string {
+  const compact = trim ? compactLines(raw) : raw;
   if (compact.length <= cap) return compact;
   const id = saveOutput(tool, raw);
   return [

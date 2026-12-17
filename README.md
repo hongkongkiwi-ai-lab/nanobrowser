@@ -37,17 +37,17 @@ Nanobrowser is an open-source AI agent that works in your own browser. Tell it a
 
 - **Chat in the side panel**: say what you need in plain words. The agent reads pages, clicks, types and moves between tabs to get it done.
 - **Several tasks at once**: each task works in its own tab group, so you can run a few side by side and keep browsing.
-- **You choose when it asks**: pick Ask or Auto mode, and set rules for each site (see below).
-- **Your choice of model**: cloud or local. Pick the model, and how hard it thinks, for each chat.
+- **You choose how it works**: pick Ask, Auto, Dry run or Guide-only mode, and set rules for each site (see below).
+- **Your choice of model**: cloud or local. Pick the model, and how hard it thinks, for each chat. Custom OpenAI-, Anthropic- and Gemini-compatible endpoints are supported.
 - **Images and files**: attach images, text files or a screenshot of the current tab. The agent can also upload your files to a page.
 - **Save results**: the agent can save its work, like a CSV table or a Markdown report, to your Downloads folder. Chrome asks you the first time.
 - **Shortcuts and skills**: save a prompt you use often and start it by typing `/`. You can give it a start page and a model. Tick "Let the agent use this skill" and the agent can load it when a task matches its description.
 - **Voice input**: speak instead of typing, with OpenAI's, Gemini's, or an OpenAI-compatible server's voice model.
 - **Transcription providers**: OpenAI, Gemini, Deepgram, AssemblyAI, ElevenLabs, Groq, Mistral and OpenAI-compatible servers. Add a provider for chat models, transcription, or both; transcription providers show up in Voice input.
-- **Jev fast mode**: an optional TypeSafe Jev key and confidence threshold in Settings → Data. Before a model turn, Jev checks if the task is already finished; a confident yes offers only `done`. Falls back to the normal loop on any error.
+- **Fast finish check**: in Settings → General, pick a cheap configured chat model, or turn on Jev fast mode with a TypeSafe key and confidence threshold. Before a model turn the check asks if the task is already finished; a confident yes offers only `done`. Falls back to the normal loop on any error.
 - **Proxy per provider**: HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and NO_PROXY fields on each provider, applied as a PAC script through the optional proxy permission.
-- **Token savers**: an optional switch in Settings → Data that trims tool output, stores the trimmed text for `read_tool_output`, and asks the agent for smaller snapshots.
-- **Version history**: when settings, personas, saved notes, routines or shortcuts change, a snapshot is kept; restore any of the last 20 in Settings → Data.
+- **Token savers**: optional switches in Settings → Data to trim blank and repeated lines in tool results, cap long results at 8,000 characters and save the rest for `read_tool_output`, shorten the first page outline, and ask the agent for smaller snapshots. Each option can be turned on separately.
+- **Version history**: when settings, personas, saved notes, routines or shortcuts change, a snapshot is kept; restore any of the last 20 from the scrollable table in Settings → History.
 - **Personas**: save named instruction sets in Settings → Memory and pick one to use in every chat.
 - **Task list**: for a task with several steps, the agent keeps a live checklist at the top of the panel and marks steps done as it goes.
 - **Routines**: save a task with a schedule and Nanobrowser runs it in a new tab every few minutes or at a set time each day. Routines use Ask mode, so anything that needs your approval waits for you.

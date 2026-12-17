@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
@@ -10,6 +11,27 @@ import { permissionLists } from './src/ui/manifest-permissions';
 // product's lists (WXT_PRODUCT_PERMISSIONS), to check the features without them.
 const autorun = !!process.env.WXT_AUTORUN_URL;
 const productPermissions = !autorun || !!process.env.WXT_PRODUCT_PERMISSIONS;
+
+/**
+ * The GitHub repository this build comes from, when it is a fork of the upstream project. The About page names the
+ * fork; upstream builds show nothing extra. GitHub Actions sets GITHUB_REPOSITORY; local builds read origin.
+ */
+function forkRepo(): string {
+  let slug = process.env.GITHUB_REPOSITORY?.trim() ?? '';
+  if (!slug) {
+    try {
+      const url = execFileSync('git', ['config', '--get', 'remote.origin.url'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      const match = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(url);
+      slug = match?.[1] ?? '';
+    } catch {
+      slug = '';
+    }
+  }
+  return /^[^/]+\/[^/]+$/.test(slug) && slug.toLowerCase() !== 'nanobrowser/nanobrowser' ? slug : '';
+}
 
 export default defineConfig({
   imports: false,
@@ -53,6 +75,9 @@ export default defineConfig({
     },
   },
   vite: env => ({
+    define: {
+      'import.meta.env.WXT_FORK_REPO': JSON.stringify(forkRepo()),
+    },
     plugins: [react()],
     resolve: {
       alias: {

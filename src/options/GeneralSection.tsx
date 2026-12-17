@@ -1,7 +1,7 @@
 // Settings → General: the default mode and the turn cap, the interface and answer languages, the theme and the page
 // border, and the keyboard shortcut that opens the panel.
 import { useEffect, useState } from 'react';
-import { DEFAULT_SETTINGS, providersStorage, settingsStorage } from '@src/store/settings';
+import { DEFAULT_SETTINGS, keysStorage, providersStorage, settingsStorage } from '@src/store/settings';
 import type { ProviderConfig, Theme, UiLanguage } from '@src/store/settings';
 import type { ModelRef } from '@src/store/types';
 import { AutoNotice } from '@src/ui/auto-notice';
@@ -11,6 +11,7 @@ import { t } from '@src/ui/i18n';
 import { KeyboardIcon } from '@src/ui/icons';
 import { LANGUAGE_NAMES, RESPONSE_LANGUAGES } from '@src/ui/language';
 import { ModeMenu } from '@src/ui/mode-menu';
+import { KeyField } from './ProvidersSection';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 
 /**
@@ -110,6 +111,55 @@ function ModeSelect() {
   );
 }
 
+/** Jev fast mode: the TypeSafe key uses the standard hidden key field. */
+function JevControls() {
+  const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
+  const keys = useStorage(keysStorage, {});
+  const key = keys.jev ?? '';
+  return (
+    <>
+      <SettingsRow label={t('data.jevToggle')} description={t('data.jevHint')}>
+        <Switch
+          aria-label={t('data.jevToggle')}
+          checked={settings.jevEnabled}
+          onChange={on => void settingsStorage.set(s => ({ ...s, jevEnabled: on }))}
+        />
+      </SettingsRow>
+      <SettingsRow label={t('data.jevKey')}>
+        <KeyField
+          label={t('data.jevKey')}
+          saved={key}
+          onSave={value => void keysStorage.set(k => ({ ...k, jev: value }))}
+          onClear={() => void keysStorage.set(({ jev: _removed, ...rest }) => rest)}
+        />
+      </SettingsRow>
+      <SettingsRow label={t('data.jevThreshold')}>
+        <Input
+          aria-label={t('data.jevThreshold')}
+          type="number"
+          min={0.5}
+          max={0.99}
+          step={0.05}
+          className="w-24"
+          value={settings.jevThreshold}
+          onChange={e => void settingsStorage.set(s => ({ ...s, jevThreshold: Number(e.target.value) }))}
+        />
+      </SettingsRow>
+      <p className="text-sm text-nb-muted">{t('data.jevNote')}</p>
+    </>
+  );
+}
+
+/** The fast finish check: a configured chat model or Jev, which takes priority when it is on. */
+function FastFinishCard() {
+  return (
+    <SettingsCard title={t('general.finishCheck')} description={t('general.finishCheckHint')} className="flex flex-col gap-6">
+      <DecisionModelRow />
+      <JevControls />
+    </SettingsCard>
+  );
+}
+
 /** The interface language, the browser's by default. */
 export function UiLanguageRow() {
   const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
@@ -137,7 +187,6 @@ export function GeneralSection() {
       <h2 className="sr-only">{t('settings.nav.general')}</h2>
       <SettingsCard title={t('general.agent')} className="flex flex-col gap-6">
         <ModeSelect />
-        <DecisionModelRow />
         <SettingsRow label={t('general.pauseOnInput')} description={t('general.pauseOnInputHint')}>
           <Switch
             aria-label={t('general.pauseOnInput')}
@@ -150,20 +199,6 @@ export function GeneralSection() {
             aria-label={t('general.singleTab')}
             checked={settings.singleTab}
             onChange={on => void settingsStorage.set(s => ({ ...s, singleTab: on }))}
-          />
-        </SettingsRow>
-        <SettingsRow label={t('general.dryRun')} description={t('general.dryRunHint')}>
-          <Switch
-            aria-label={t('general.dryRun')}
-            checked={settings.dryRun}
-            onChange={on => void settingsStorage.set(s => ({ ...s, dryRun: on }))}
-          />
-        </SettingsRow>
-        <SettingsRow label={t('general.guideMode')} description={t('general.guideModeHint')}>
-          <Switch
-            aria-label={t('general.guideMode')}
-            checked={settings.guideMode}
-            onChange={on => void settingsStorage.set(s => ({ ...s, guideMode: on }))}
           />
         </SettingsRow>
         <SettingsRow label={t('agent.turnCap')} description={t('agent.turnCapHint')}>
@@ -181,6 +216,7 @@ export function GeneralSection() {
           />
         </SettingsRow>
       </SettingsCard>
+      <FastFinishCard />
       <SettingsCard title={t('general.language')} className="flex flex-col gap-6">
         <UiLanguageRow />
         <SettingsRow label={t('language.response')} description={t('language.responseHint')}>

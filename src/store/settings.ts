@@ -8,7 +8,7 @@ import { MAX_CONTEXT_WINDOW, MIN_CONTEXT_WINDOW } from '../llm/catalogue';
 import type { ReasoningEffort, ReasoningSupport } from '../llm/catalogue';
 import { createStorage } from './storage';
 import { CUSTOM_INSTRUCTIONS_MAX } from './types';
-import type { LivePair, ModelRef, PermissionMode } from './types';
+import { isPermissionMode, type LivePair, type ModelRef, type PermissionMode } from './types';
 import type { ProxyEnv } from '../llm/proxy';
 
 export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW';
@@ -43,18 +43,22 @@ export interface Settings {
   pageBorder: boolean;
   /** Copy settings, providers, API keys and site rules through Chrome Sync. */
   syncSettings: boolean;
-  /** Compact observations and tool output, and save the trimmed text for read_tool_output. */
+  /** Master switch for the token savers below. */
   tokenSaver: boolean;
+  /** Trim blank and repeated lines in tool results. */
+  tokenSaverTrim: boolean;
+  /** Cut long tool results and save the rest for read_tool_output. */
+  tokenSaverCap: boolean;
+  /** Shorten the first page outline. */
+  tokenSaverOutline: boolean;
+  /** Ask the model for smaller snapshots and fewer screenshots. */
+  tokenSaverGuide: boolean;
   /** A cheap configured model for the finish check; null when none is chosen. */
   decisionModel: ModelRef | null;
   /** Pause the run when the user uses the page while the agent works. */
   pauseOnInput: boolean;
   /** Single-tab mode: the agent may not open, close or switch tabs. */
   singleTab: boolean;
-  /** Dry run: the agent previews page actions and changes nothing. */
-  dryRun: boolean;
-  /** Guide-only mode: the agent shows and highlights steps for the user and does not act on pages. */
-  guideMode: boolean;
   /** Jev fast mode: ask TypeSafe Jev before a turn whether the task is already finished. Needs a Jev key. */
   jevEnabled: boolean;
   /** How sure Jev must be before the run offers only `done`. */
@@ -80,11 +84,13 @@ export const DEFAULT_SETTINGS: Settings = {
   pageBorder: true,
   syncSettings: true,
   tokenSaver: false,
+  tokenSaverTrim: true,
+  tokenSaverCap: true,
+  tokenSaverOutline: true,
+  tokenSaverGuide: true,
   decisionModel: null,
   pauseOnInput: false,
   singleTab: false,
-  dryRun: false,
-  guideMode: false,
   jevEnabled: false,
   jevThreshold: 0.85,
 };
@@ -99,7 +105,12 @@ const MODEL_REF = (value: unknown): ModelRef | null => {
 
 /** Stored settings over the defaults, so a field added later has its default. Wrongly typed values fall back. */
 export function mergeSettings(stored: unknown): Settings {
-  const raw = stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Partial<Settings>) : {};
+  const raw =
+    stored && typeof stored === 'object' && !Array.isArray(stored)
+      ? (stored as Partial<Settings> & { dryRun?: unknown; guideMode?: unknown })
+      : {};
+  const legacyMode =
+    raw.guideMode === true ? 'guide' : raw.dryRun === true ? 'dry' : undefined;
   const merged: Settings = { ...DEFAULT_SETTINGS, ...raw };
   for (const key of [
     'autoNoticeShown',
@@ -109,10 +120,12 @@ export function mergeSettings(stored: unknown): Settings {
     'pageBorder',
     'syncSettings',
     'tokenSaver',
+    'tokenSaverTrim',
+    'tokenSaverCap',
+    'tokenSaverOutline',
+    'tokenSaverGuide',
     'pauseOnInput',
     'singleTab',
-    'dryRun',
-    'guideMode',
     'jevEnabled',
   ] as const) {
     if (typeof merged[key] !== 'boolean') merged[key] = DEFAULT_SETTINGS[key];
@@ -125,7 +138,7 @@ export function mergeSettings(stored: unknown): Settings {
   merged.jevThreshold = Number.isFinite(threshold)
     ? Math.min(0.99, Math.max(0.5, threshold))
     : DEFAULT_SETTINGS.jevThreshold;
-  merged.defaultMode = merged.defaultMode === 'auto' ? 'auto' : 'ask';
+  merged.defaultMode = legacyMode ?? (isPermissionMode(raw.defaultMode) ? raw.defaultMode : 'ask');
   merged.theme = merged.theme === 'light' || merged.theme === 'dark' ? merged.theme : 'system';
   merged.uiLanguage =
     merged.uiLanguage === 'en' || merged.uiLanguage === 'zh_CN' || merged.uiLanguage === 'zh_TW'
@@ -241,6 +254,8 @@ const KNOWN_KINDS = new Set<ProviderKind>([
   'openai',
   'gemini',
   'openai-compatible',
+  'anthropic-compatible',
+  'gemini-compatible',
   'ollama',
   'lmstudio',
   'openrouter',

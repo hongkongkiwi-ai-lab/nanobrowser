@@ -55,6 +55,8 @@ export const KINDS: KindInfo[] = [
   { kind: 'ollama', label: 'Ollama', needsKey: false, baseUrl: 'http://localhost:11434' },
   { kind: 'lmstudio', label: 'LM Studio', needsKey: false, baseUrl: 'http://localhost:1234' },
   { kind: 'openai-compatible', label: 'OpenAI-compatible', needsKey: false, baseUrl: '' },
+  { kind: 'anthropic-compatible', label: 'Anthropic-compatible', needsKey: false, baseUrl: '' },
+  { kind: 'gemini-compatible', label: 'Gemini-compatible', needsKey: false, baseUrl: '' },
   { kind: 'groq', label: 'Groq', needsKey: true, keyUrl: 'https://console.groq.com/keys' },
   { kind: 'mistral', label: 'Mistral', needsKey: true, keyUrl: 'https://admin.mistral.ai/organization/api-keys' },
   { kind: 'deepgram', label: 'Deepgram', needsKey: true, keyUrl: 'https://console.deepgram.com/' },
@@ -64,6 +66,11 @@ export const KINDS: KindInfo[] = [
 
 const EMPTY_PROVIDERS: ProviderConfig[] = [];
 const EMPTY_KEYS: Record<string, string> = {};
+const COMPATIBLE_KINDS: ReadonlySet<ProviderKind> = new Set([
+  'openai-compatible',
+  'anthropic-compatible',
+  'gemini-compatible',
+]);
 
 /**
  * Presets: cloud endpoints that speak chat completions, added as OpenAI-compatible providers but listed and named as
@@ -133,6 +140,8 @@ function keyUrlOf(provider: ProviderConfig): string | undefined {
 function addressPlaceholder(info: KindInfo): string {
   if (info.kind === 'bedrock') return 'us-east-1';
   if (info.kind === 'anthropic') return 'https://api.anthropic.com';
+  if (info.kind === 'anthropic-compatible') return 'https://example.com';
+  if (info.kind === 'gemini-compatible') return 'https://example.com/v1beta';
   return info.baseUrl || 'http://localhost:8000/v1';
 }
 
@@ -551,7 +560,7 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 function ProviderItem({ provider }: { provider: ProviderConfig }) {
   const keys = useStorage(keysStorage, EMPTY_KEYS);
   const info = kindInfo(provider.kind);
-  const local = LOCAL_KINDS.has(provider.kind) || provider.kind === 'openai-compatible';
+  const local = LOCAL_KINDS.has(provider.kind) || COMPATIBLE_KINDS.has(provider.kind);
   const uses = providerUses(provider);
   const hasChat = uses !== 'transcribe';
   const hasTranscribe = uses !== 'chat';
@@ -704,8 +713,8 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
                   .set(k => ({ ...k, [provider.id]: value }))
                   .then(() => {
                     if (!hasChat) return;
-                    // An OpenAI-compatible endpoint lists only once it has an address.
-                    if (provider.kind !== 'openai-compatible' || provider.baseUrl) void fetchModels(value);
+                    // A compatible endpoint lists only once it has an address.
+                    if (!COMPATIBLE_KINDS.has(provider.kind) || provider.baseUrl) void fetchModels(value);
                     runTests(
                       provider.models.map(m => m.name),
                       'add',
@@ -741,9 +750,9 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
               onFocus={() => (urlAtFocus.current = provider.baseUrl ?? '')}
               onBlur={() => {
                 if (urlAtFocus.current !== null && urlAtFocus.current !== (provider.baseUrl ?? '')) {
-                  // Saving the key listed Anthropic's models from the old address, or failed there: list them again
-                  // from the new one, so its list and its refusal are the ones shown.
-                  if (provider.kind === 'anthropic' && key) void fetchModels();
+                  // Saving the key listed the models from the old address, or failed there: list them again from
+                  // the new one, so its list and its refusal are the ones shown.
+                  if ((provider.kind === 'anthropic' || COMPATIBLE_KINDS.has(provider.kind)) && key) void fetchModels();
                   runTests(
                     provider.models.map(m => m.name),
                     'add',
@@ -754,7 +763,7 @@ function ProviderItem({ provider }: { provider: ProviderConfig }) {
             />
           </Line>
         ) : null}
-        {provider.kind === 'openai-compatible' ? (
+        {COMPATIBLE_KINDS.has(provider.kind) ? (
           <Line label={t('models.headers')}>
             <HeadersField provider={provider} />
           </Line>
@@ -922,7 +931,7 @@ function DraftField({
  * edited, only cleared with the red cross after the field, which shows on hover or keyboard focus, as a model chip's
  * does; a new key is typed in its place.
  */
-function KeyField({
+export function KeyField({
   label,
   saved,
   onSave,
@@ -936,13 +945,17 @@ function KeyField({
   const [draft, setDraft] = useState('');
   if (saved) {
     return (
-      <div className="group flex items-center gap-1">
+      <div className="flex items-center gap-2">
         <Input aria-label={label} className="w-full text-nb-muted sm:max-w-sm" readOnly value={'•'.repeat(16)} />
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
+          <CheckIcon size={14} />
+          {t('models.keySet')}
+        </span>
         <button
           type="button"
           aria-label={t('models.clearKey')}
           title={t('models.clearKey')}
-          className="rounded-md p-1.5 text-red-600 opacity-0 hover:bg-red-50 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent group-hover:opacity-100 dark:text-red-400 dark:hover:bg-red-950"
+          className="shrink-0 rounded-md p-1.5 text-red-600 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent dark:text-red-400 dark:hover:bg-red-950"
           onClick={onClear}>
           <CloseIcon size={16} />
         </button>

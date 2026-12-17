@@ -345,8 +345,12 @@ export async function listModels(
   };
   let entries: Array<[string, ListEntry]>;
   switch (spec.kind) {
-    case 'anthropic': {
-      const body = await get(`${anthropicBaseUrl(spec.baseUrl) ?? ANTHROPIC_API}/models?limit=100`, {
+    case 'anthropic':
+    case 'anthropic-compatible': {
+      const base = anthropicBaseUrl(spec.baseUrl);
+      if (spec.kind === 'anthropic-compatible' && !base) throw new Error('Anthropic-compatible needs a base URL.');
+      const body = await get(`${base ?? ANTHROPIC_API}/models?limit=100`, {
+        ...(spec.headers ?? {}),
         'x-api-key': spec.apiKey ?? '',
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
@@ -354,9 +358,14 @@ export async function listModels(
       entries = ((body.data as ListEntry[]) ?? []).map(m => [String(m.id), m]);
       break;
     }
-    case 'gemini': {
-      const base = spec.baseUrl || 'https://generativelanguage.googleapis.com/v1beta';
-      const body = await get(`${base}/models?pageSize=200`, { 'x-goog-api-key': spec.apiKey ?? '' });
+    case 'gemini':
+    case 'gemini-compatible': {
+      const base = spec.baseUrl || (spec.kind === 'gemini-compatible' ? '' : 'https://generativelanguage.googleapis.com/v1beta');
+      if (!base) throw new Error('Gemini-compatible needs a base URL.');
+      const body = await get(`${base.replace(/\/+$/, '')}/models?pageSize=200`, {
+        ...(spec.headers ?? {}),
+        'x-goog-api-key': spec.apiKey ?? '',
+      });
       // No release date: Gemini's own models first, newest version first (`gemini-3.8-flash` before
       // `gemini-2.5-flash`, an unversioned `-latest` alias above them), then the others (Gemma) by name.
       const gemini = (name: string) => name.startsWith('gemini-');

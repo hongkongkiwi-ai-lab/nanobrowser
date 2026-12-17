@@ -179,7 +179,9 @@ export function agentSystemPrompt(options: PromptOptions = {}): string {
         'The user turned on token savers. Keep what you send small:',
         '- Use snapshot with mode "interactive" unless you need every element.',
         '- Take a screenshot only when layout or images matter.',
-        '- Call read_tool_output only when you need text that was trimmed.',
+        ...(options.tools?.includes('read_tool_output')
+          ? ['- Call read_tool_output only when you need text that was trimmed.']
+          : []),
       ].join('\n'),
     );
   }
