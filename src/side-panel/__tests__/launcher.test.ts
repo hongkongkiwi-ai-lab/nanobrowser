@@ -39,6 +39,8 @@ describe('the / launcher', () => {
       'compare',
       '/new',
       '/compact',
+      '/mode',
+      '/model',
       '/back',
       '/forward',
       '/reload',
@@ -54,6 +56,7 @@ describe('the / launcher', () => {
     expect(names('pri', list)).toEqual(['compare']);
     expect(names('comp', list)).toEqual(['compare', '/compact']);
     expect(names('ne', list)).toEqual(['news-digest', '/new']);
+    expect(names('mo', list)).toEqual(['/mode', '/model']);
     expect(names('scroll', list)).toEqual(['/scroll down', '/scroll up', '/scroll top', '/scroll bottom']);
     expect(names('zzz', list)).toEqual([]);
   });
@@ -68,6 +71,8 @@ describe('the / launcher', () => {
       'book:invoice',
       '/new',
       '/compact',
+      '/mode',
+      '/model',
       '/back',
       '/forward',
       '/reload',
@@ -83,6 +88,8 @@ describe('the / launcher', () => {
 
   it('labels every command in the launcher', () => {
     expect(commandLabel('new')).toBe('launcher.new');
+    expect(commandLabel('mode')).toBe('launcher.mode');
+    expect(commandLabel('model')).toBe('launcher.model');
     expect(commandLabel('scroll down')).toBe('launcher.cmd.scroll-down');
   });
 });

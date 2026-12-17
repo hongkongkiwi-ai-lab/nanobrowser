@@ -78,6 +78,8 @@ export type LauncherItem =
 export function commandLabel(command: string): MessageKey {
   if (command === 'new') return 'launcher.new';
   if (command === 'compact') return 'launcher.compact';
+  if (command === 'mode') return 'launcher.mode';
+  if (command === 'model') return 'launcher.model';
   return `launcher.cmd.${command.replace(/ /g, '-')}` as MessageKey;
 }
 
@@ -94,7 +96,7 @@ export function launcherItems(
     ...shortcuts.filter(s => !s.pinned && match(s.name, s.description)),
   ];
   const foundPlaybooks = playbooks.filter(p => match(p.name, p.description));
-  const commands = ['new', 'compact', ...INSTANT_COMMANDS].filter(c => c.startsWith(q));
+  const commands = ['new', 'compact', 'mode', 'model', ...INSTANT_COMMANDS].filter(c => c.startsWith(q));
   return [
     ...found.map((shortcut): LauncherItem => ({ kind: 'shortcut', shortcut })),
     ...foundPlaybooks.map((playbook): LauncherItem => ({ kind: 'playbook', playbook })),
