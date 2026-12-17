@@ -238,22 +238,21 @@ export class AgentLoop {
     const threshold = this.#turns < this.#cooldownUntil ? limit : contextThreshold(profile, window);
     let tokens = this.estimate(request);
     let rebuilt: Request | undefined;
-    if (tokens > threshold / 2) {
-      const plan = planElision(await activeBranch(this.options.conversationId));
-      const saved = plan.reduce((n, e) => n + e.saved, 0) / 4;
-      if (plan.length && (tokens > threshold || saved >= elisionChunk(window))) {
-        for (const e of plan) {
-          await appendEntry(this.options.conversationId, {
-            type: 'context_edit',
-            targetId: e.targetId,
-            replacement: e.replacement,
-          });
-        }
-        // After a step the whole context is counted from its characters.
-        this.#reported = null;
-        rebuilt = await this.prepareRequest();
-        tokens = this.estimate(rebuilt);
+    const plan = planElision(await activeBranch(this.options.conversationId));
+    const saved = plan.reduce((n, e) => n + e.saved, 0) / 4;
+    // Elide stale page payloads once the savings are meaningful, even below the threshold, so requests stay small.
+    if (plan.length && (tokens > threshold || saved >= elisionChunk(window))) {
+      for (const e of plan) {
+        await appendEntry(this.options.conversationId, {
+          type: 'context_edit',
+          targetId: e.targetId,
+          replacement: e.replacement,
+        });
       }
+      // After a step the whole context is counted from its characters.
+      this.#reported = null;
+      rebuilt = await this.prepareRequest();
+      tokens = this.estimate(rebuilt);
     }
     if (tokens > threshold || this.#compactRequested) {
       this.#compactRequested = false;

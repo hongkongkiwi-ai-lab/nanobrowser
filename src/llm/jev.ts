@@ -3,8 +3,8 @@
 export const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
 export const JEV_MODEL = 'jev-latest';
 export const JEV_DEFAULT_THRESHOLD = 0.85;
-const TIMEOUT_MS = 4_000;
-const STATE_MAX = 6_000;
+const TIMEOUT_MS = 2_000;
+const STATE_MAX = 3_000;
 
 export interface JevNoulRequest {
   apiKey: string;

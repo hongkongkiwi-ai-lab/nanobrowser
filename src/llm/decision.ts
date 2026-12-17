@@ -4,8 +4,8 @@
 import type { ChatModel } from './providers';
 import { streamTurn } from './stream';
 
-const TIMEOUT_MS = 8_000;
-const STATE_MAX = 6_000;
+const TIMEOUT_MS = 3_000;
+const STATE_MAX = 3_000;
 
 const SYSTEM =
   'You decide whether a browser agent has finished the user task. Answer only YES or NO. Say YES only when the evidence already shows the task is complete and no more actions are needed.';
@@ -25,7 +25,7 @@ export async function decisionShouldFinish(chat: ChatModel, state: string, signa
           content: `User task and newest evidence:\n${state.slice(0, STATE_MAX)}\n\nIs the task complete? Answer YES or NO.`,
         },
       ],
-      maxOutputTokens: 8,
+      maxOutputTokens: 4,
       signal: combined,
     });
     if (reply.error || reply.finish === 'aborted') return false;

@@ -83,7 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   analyticsStats: true,
   pageBorder: true,
   syncSettings: true,
-  tokenSaver: false,
+  tokenSaver: true,
   tokenSaverTrim: true,
   tokenSaverCap: true,
   tokenSaverOutline: true,

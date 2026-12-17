@@ -523,7 +523,7 @@
   "data.deleted": "已刪除所有資料。",
   "data.previous": "舊版對話（v0.2）",
   "data.tokenSavers": "節省權杖",
-  "data.tokenSaversHint": "每一步傳送更少的文字給模型。預設關閉。",
+  "data.tokenSaversHint": "每一步傳送更少的文字給模型。預設開啟。",
   "data.tokenSaversToggle": "節省權杖",
   "data.tokenSaversNote": "開啟「節省權杖」後，以下每個選項都會獨立生效。長工具結果會截斷到 8,000 個字元，完整內容會儲存供 read_tool_output 讀取。",
   "data.tokenSaverTrim": "移除工具結果中的空行和重複行",

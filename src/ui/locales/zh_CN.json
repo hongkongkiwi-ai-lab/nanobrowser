@@ -523,7 +523,7 @@
   "data.deleted": "已删除全部数据。",
   "data.previous": "旧版对话（v0.2）",
   "data.tokenSavers": "节省令牌",
-  "data.tokenSaversHint": "每一步向模型发送更少的文本。默认关闭。",
+  "data.tokenSaversHint": "每一步向模型发送更少的文本。默认开启。",
   "data.tokenSaversToggle": "节省令牌",
   "data.tokenSaversNote": "开启“节省令牌”后，以下每个选项都会独立生效。长工具结果会截断到 8,000 个字符，完整内容会保存供 read_tool_output 读取。",
   "data.tokenSaverTrim": "去除工具结果中的空行和重复行",

@@ -523,7 +523,7 @@
   "data.deleted": "Everything was deleted.",
   "data.previous": "Legacy conversations (v0.2)",
   "data.tokenSavers": "Token savers",
-  "data.tokenSaversHint": "Send less text to the model on each step. Off by default.",
+  "data.tokenSaversHint": "Send less text to the model on each step. On by default.",
   "data.tokenSaversToggle": "Save tokens",
   "data.tokenSaversNote": "Each option below works on its own while Save tokens is on. Long tool results are cut at 8,000 characters and the full text is saved for read_tool_output.",
   "data.tokenSaverTrim": "Trim blank and repeated lines in tool results",
