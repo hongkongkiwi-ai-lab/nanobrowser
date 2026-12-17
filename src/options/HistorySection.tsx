@@ -43,12 +43,12 @@ export function HistorySection() {
               <tbody>
                 {entries.map(entry => (
                   <tr key={entry.id} className="border-t border-nb-border first:border-t-0">
-                    <td className="whitespace-nowrap px-3 py-2 text-nb-muted">
-                      {new Date(entry.at).toLocaleString()}
-                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-nb-muted">{new Date(entry.at).toLocaleString()}</td>
                     <td className="px-3 py-2">{includes(entry)}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right">
-                      <Button variant="ghost" onClick={() => void restoreSnapshot(entry).then(() => setRestored(entry.id))}>
+                      <Button
+                        variant="ghost"
+                        onClick={() => void restoreSnapshot(entry).then(() => setRestored(entry.id))}>
                         {restored === entry.id ? t('data.historyRestored') : t('data.historyRestore')}
                       </Button>
                     </td>

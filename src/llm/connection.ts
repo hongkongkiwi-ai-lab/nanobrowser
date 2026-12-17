@@ -360,7 +360,8 @@ export async function listModels(
     }
     case 'gemini':
     case 'gemini-compatible': {
-      const base = spec.baseUrl || (spec.kind === 'gemini-compatible' ? '' : 'https://generativelanguage.googleapis.com/v1beta');
+      const base =
+        spec.baseUrl || (spec.kind === 'gemini-compatible' ? '' : 'https://generativelanguage.googleapis.com/v1beta');
       if (!base) throw new Error('Gemini-compatible needs a base URL.');
       const body = await get(`${base.replace(/\/+$/, '')}/models?pageSize=200`, {
         ...(spec.headers ?? {}),

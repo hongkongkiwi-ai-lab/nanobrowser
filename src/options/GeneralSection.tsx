@@ -153,7 +153,10 @@ function JevControls() {
 /** The fast finish check: a configured chat model or Jev, which takes priority when it is on. */
 function FastFinishCard() {
   return (
-    <SettingsCard title={t('general.finishCheck')} description={t('general.finishCheckHint')} className="flex flex-col gap-6">
+    <SettingsCard
+      title={t('general.finishCheck')}
+      description={t('general.finishCheckHint')}
+      className="flex flex-col gap-6">
       <DecisionModelRow />
       <JevControls />
     </SettingsCard>

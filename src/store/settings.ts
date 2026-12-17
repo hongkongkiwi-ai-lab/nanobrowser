@@ -109,8 +109,7 @@ export function mergeSettings(stored: unknown): Settings {
     stored && typeof stored === 'object' && !Array.isArray(stored)
       ? (stored as Partial<Settings> & { dryRun?: unknown; guideMode?: unknown })
       : {};
-  const legacyMode =
-    raw.guideMode === true ? 'guide' : raw.dryRun === true ? 'dry' : undefined;
+  const legacyMode = raw.guideMode === true ? 'guide' : raw.dryRun === true ? 'dry' : undefined;
   const merged: Settings = { ...DEFAULT_SETTINGS, ...raw };
   for (const key of [
     'autoNoticeShown',

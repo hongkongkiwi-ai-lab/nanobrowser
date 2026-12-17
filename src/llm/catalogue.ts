@@ -253,12 +253,7 @@ export function atLeast(version: string, since: string): boolean {
  */
 export function isCloudEndpoint(kind: ProviderKind, baseUrl?: string): boolean {
   if (defaults.localKinds.includes(kind)) return false;
-  if (
-    kind !== 'openai-compatible' &&
-    kind !== 'anthropic-compatible' &&
-    kind !== 'gemini-compatible'
-  )
-    return true;
+  if (kind !== 'openai-compatible' && kind !== 'anthropic-compatible' && kind !== 'gemini-compatible') return true;
   let host: string;
   try {
     host = new URL(baseUrl ?? '').hostname.toLowerCase().replace(/^\[|\]$/g, '');
