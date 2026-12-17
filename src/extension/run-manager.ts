@@ -1528,14 +1528,21 @@ export class RunManager {
           void runStarted(record.model, model.reasoning, conversation.mode, model.profile.vision, this.#runs.size > 1);
         }
         this.#modes.set(conversationId, conversation.mode);
-        const session = await this.#openSession(conversationId);
+        // Everything the loop needs is independent of the session: read it in one batch.
+        const [session, shortcuts, savedMemories, personas, keys] = await Promise.all([
+          this.#openSession(conversationId),
+          listShortcuts(),
+          memoryStorage.get(),
+          personasStorage.get(),
+          settings.jevEnabled ? keysStorage.get() : Promise.resolve<Record<string, string>>({}),
+        ]);
         record.tabs = session.tabIds();
-        const skills = (await listShortcuts())
+        const skills = shortcuts
           .filter(s => s.expose)
           .map(s => ({ name: s.name, description: s.description.trim().slice(0, 200) }));
-        const memories = (await memoryStorage.get()).map(m => ({ id: m.id, text: m.text }));
-        const persona = activePersona(await personasStorage.get());
-        const jevKey = settings.jevEnabled ? (await keysStorage.get()).jev : undefined;
+        const memories = savedMemories.map(m => ({ id: m.id, text: m.text }));
+        const persona = activePersona(personas);
+        const jevKey = settings.jevEnabled ? keys.jev : undefined;
         const jevThreshold = Math.min(0.99, Math.max(0.5, settings.jevThreshold || 0.85));
         // The finish check: Jev when it has a key, else the chosen decision model. A model that cannot run is skipped.
         const decision =
