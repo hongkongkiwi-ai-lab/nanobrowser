@@ -60,6 +60,11 @@ export interface SessionConfig {
    */
   handover?: boolean;
   /**
+   * The host's opt-in that lets the agent type into secret fields (a password manager filling a saved login).
+   * Off by default and only the user turns it on; without it, handover refuses secret fields with USER_STEP.
+   */
+  allowSecretInput?: boolean;
+  /**
    * The host's policy for writes: for a classified submit or delete, the gate asks it in place of the fixed `sensitive`
    * rule. Set by the extension from the conversation's mode and the site rules.
    */
@@ -464,13 +469,23 @@ export class Session {
   readonly config: Required<
     Omit<
       SessionConfig,
-      'capabilities' | 'urlPolicy' | 'confirm' | 'boundary' | 'handover' | 'decideWrite' | 'reveal' | 'onTabJoined'
+      | 'capabilities'
+      | 'urlPolicy'
+      | 'confirm'
+      | 'boundary'
+      | 'handover'
+      | 'allowSecretInput'
+      | 'decideWrite'
+      | 'reveal'
+      | 'onTabJoined'
     >
   >;
   readonly hooks: Pick<SessionConfig, 'reveal' | 'onTabJoined'>;
   readonly decideWrite: SessionConfig['decideWrite'];
   /** Fixed when the session is made: a session never gains or loses its hand-over policy. */
   readonly handover: boolean;
+  /** Fixed when the session is made: the user let the agent type into secret fields (a saved login). */
+  readonly allowSecretInput: boolean;
   #boundary: DefuseOptions;
   #urlPolicy: UrlPolicy;
   #confirm: ConfirmPolicy;
@@ -485,6 +500,7 @@ export class Session {
     config: SessionConfig,
   ) {
     this.handover = config.handover ?? false;
+    this.allowSecretInput = config.allowSecretInput ?? false;
     this.decideWrite = config.decideWrite;
     this.hooks = { reveal: config.reveal, onTabJoined: config.onTabJoined };
     this.capabilities = new Set(this.#allowed(config.capabilities ?? []));

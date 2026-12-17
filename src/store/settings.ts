@@ -13,6 +13,8 @@ import type { ProxyEnv } from '../llm/proxy';
 
 export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW';
 export type Theme = 'system' | 'light' | 'dark';
+/** Where saved memory notes live: in this browser, or in the hosted Mem0 platform. */
+export type MemoryProvider = 'local' | 'mem0';
 
 export interface Settings {
   defaultMode: PermissionMode;
@@ -63,6 +65,22 @@ export interface Settings {
   jevEnabled: boolean;
   /** How sure Jev must be before the run offers only `done`. */
   jevThreshold: number;
+  /** Where saved memory notes live. Mem0 needs a key and sends the notes to api.mem0.ai. */
+  memoryProvider: MemoryProvider;
+  /** The Mem0 user id the hosted notes are scoped to. */
+  memoryMem0UserId: string;
+  /** The MCP bridge: lets an outside MCP client drive the layer through a companion process. Off by default. */
+  mcpBridgeEnabled: boolean;
+  /** The localhost port the bridge companion listens on. */
+  mcpBridgePort: number;
+  /** Read the final answer of a finished run aloud with a text-to-speech model. Off by default. */
+  ttsEnabled: boolean;
+  /** The text-to-speech model for spoken answers; null until one is chosen. */
+  ttsModel: ModelRef | null;
+  /** The provider voice for spoken answers; empty for the provider's default. */
+  ttsVoice: string;
+  /** Let the agent fill logins from the user's password vault. Off: password fields stay the user's step. */
+  passwordManagerEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -93,6 +111,14 @@ export const DEFAULT_SETTINGS: Settings = {
   singleTab: false,
   jevEnabled: false,
   jevThreshold: 0.85,
+  memoryProvider: 'local',
+  memoryMem0UserId: 'nanobrowser',
+  mcpBridgeEnabled: false,
+  mcpBridgePort: 8790,
+  ttsEnabled: false,
+  ttsModel: null,
+  ttsVoice: '',
+  passwordManagerEnabled: false,
 };
 
 const MODEL_REF = (value: unknown): ModelRef | null => {
@@ -126,6 +152,9 @@ export function mergeSettings(stored: unknown): Settings {
     'pauseOnInput',
     'singleTab',
     'jevEnabled',
+    'mcpBridgeEnabled',
+    'ttsEnabled',
+    'passwordManagerEnabled',
   ] as const) {
     if (typeof merged[key] !== 'boolean') merged[key] = DEFAULT_SETTINGS[key];
   }
@@ -137,6 +166,14 @@ export function mergeSettings(stored: unknown): Settings {
   merged.jevThreshold = Number.isFinite(threshold)
     ? Math.min(0.99, Math.max(0.5, threshold))
     : DEFAULT_SETTINGS.jevThreshold;
+  const port = Number(merged.mcpBridgePort);
+  merged.mcpBridgePort =
+    Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : DEFAULT_SETTINGS.mcpBridgePort;
+  merged.memoryProvider = merged.memoryProvider === 'mem0' ? 'mem0' : 'local';
+  merged.memoryMem0UserId =
+    typeof merged.memoryMem0UserId === 'string' && merged.memoryMem0UserId.trim()
+      ? merged.memoryMem0UserId.trim().slice(0, 64)
+      : DEFAULT_SETTINGS.memoryMem0UserId;
   merged.defaultMode = legacyMode ?? (isPermissionMode(raw.defaultMode) ? raw.defaultMode : 'ask');
   merged.theme = merged.theme === 'light' || merged.theme === 'dark' ? merged.theme : 'system';
   merged.uiLanguage =
@@ -153,8 +190,10 @@ export function mergeSettings(stored: unknown): Settings {
     typeof merged.customInstructions === 'string'
       ? merged.customInstructions.slice(0, CUSTOM_INSTRUCTIONS_MAX)
       : DEFAULT_SETTINGS.customInstructions;
+  merged.ttsVoice = typeof merged.ttsVoice === 'string' ? merged.ttsVoice.trim().slice(0, 40) : '';
   merged.defaultModel = MODEL_REF(merged.defaultModel);
   merged.voiceModel = MODEL_REF(merged.voiceModel);
+  merged.ttsModel = MODEL_REF(merged.ttsModel);
   merged.decisionModel = MODEL_REF(merged.decisionModel);
   return merged;
 }

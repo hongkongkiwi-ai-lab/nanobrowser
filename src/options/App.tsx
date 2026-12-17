@@ -12,6 +12,8 @@ import { ShortcutsSection } from './ShortcutsSection';
 import { PlaybooksSection } from './PlaybooksSection';
 import { RoutinesSection } from './RoutinesSection';
 import { MemorySection } from './MemorySection';
+import { McpSection } from './McpSection';
+import { VaultSection } from './VaultSection';
 import { HistorySection } from './HistorySection';
 import { DataSection } from './DataSection';
 import { AboutSection } from './AboutSection';
@@ -22,10 +24,12 @@ const SECTIONS: Array<{ id: string; label: MessageKey; render: () => JSX.Element
   { id: 'general', label: 'settings.nav.general', render: () => <GeneralSection /> },
   { id: 'providers', label: 'settings.nav.providers', render: () => <ProvidersSection /> },
   { id: 'permissions', label: 'settings.nav.permissions', render: () => <PermissionsSection /> },
+  { id: 'passwords', label: 'settings.nav.passwords', render: () => <VaultSection /> },
   { id: 'shortcuts', label: 'settings.nav.shortcuts', render: () => <ShortcutsSection /> },
   { id: 'playbooks', label: 'settings.nav.playbooks', render: () => <PlaybooksSection /> },
   { id: 'routines', label: 'settings.nav.routines', render: () => <RoutinesSection /> },
   { id: 'memory', label: 'settings.nav.memory', render: () => <MemorySection /> },
+  { id: 'mcp', label: 'settings.nav.mcp', render: () => <McpSection /> },
   { id: 'history', label: 'settings.nav.history', render: () => <HistorySection /> },
   { id: 'data', label: 'settings.nav.data', render: () => <DataSection /> },
   { id: 'about', label: 'settings.nav.about', render: () => <AboutSection /> },

@@ -53,6 +53,11 @@ Nanobrowser is an open-source AI agent that works in your own browser. Tell it a
 - **Task list**: for a task with several steps, the agent keeps a live checklist at the top of the panel and marks steps done as it goes.
 - **Routines**: save a task with a schedule and Nanobrowser runs it in a new tab every few minutes or at a set time each day. Routines use Ask mode, so anything that needs your approval waits for you.
 - **Memory**: tell the agent what to keep in mind in every chat, like who you are or how you like your answers. You can also let the agent save notes itself; they are sent with every chat and you can delete them in Settings → Memory.
+- **Hosted memory (Mem0)**: choose Mem0 Platform in Settings → Memory to keep the saved notes there under your user id, with your own Mem0 API key. The default stays local.
+- **External MCP servers**: add MCP servers (Streamable HTTP) in Settings → MCP and the agent can call their tools in every chat. Each server's token stays in the browser.
+- **MCP bridge**: let an outside MCP client use Nanobrowser's browser tools. Off by default; turn it on in Settings → MCP, set a token, and run the small companion in `mcp-bridge/` (see `mcp-bridge/README.md`). Sensitive actions still ask in a confirmation window.
+- **Read answers aloud**: optional text-to-speech for the final answer of a finished run, with an OpenAI or Gemini speech model. Only that final text is sent to the speech provider.
+- **Password manager access**: optional and off by default. Turn it on in Settings → Passwords to let the agent fill saved logins from an encrypted vault (add logins or import a CSV from 1Password, Bitwarden, LastPass or Chrome). While off, password fields stay your step.
 - **Long tasks**: when a chat gets long, older steps are summed up automatically so the task can go on. Your own messages are always kept in full.
 - **Chat history**: go back to any chat, edit a message and run it again from there, or export the chat as Markdown.
 - **Your language and theme**: English, Simplified Chinese or Traditional Chinese, in light or dark.

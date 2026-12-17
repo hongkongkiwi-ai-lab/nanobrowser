@@ -8,6 +8,7 @@ import { agentSystemPrompt } from '@src/agent/prompt';
 import { jevShouldFinish } from '@src/llm/jev';
 import { decisionShouldFinish } from '@src/llm/decision';
 import { toolsForRun, READ_TOOL_OUTPUT_TOOL } from '@src/agent/tools';
+import type { AgentTool } from '@src/agent/tools';
 import { toDisplay } from '@src/agent/display';
 import {
   activeBranch,
@@ -64,6 +65,14 @@ import { clearShortcuts, isStartUrl, listShortcuts } from '@src/store/shortcuts'
 import { clearPlaybooks, getPlaybook, markPlaybookRun } from '@src/store/playbooks';
 import { draftPlaybook } from './playbooks';
 import { checkMemory, memoryStorage } from '@src/store/memory';
+import { MCP_TOKEN_KEY, mcpServersStorage, mcpToolName } from '@src/store/mcp';
+import type { McpServerConfig } from '@src/store/mcp';
+import { addHostedMemory, deleteHostedMemory, listHostedMemories } from '@src/llm/memory-hosted';
+import { callMcpTool, listMcpTools } from './mcp-client';
+import { speakFinalAnswer, stopSpeaking } from './speech';
+import { loginFor, readVault, vaultHost } from '@src/store/vault';
+import type { VaultEntry } from '@src/store/vault';
+import type { McpToolInfo } from './mcp-client';
 import { routinesStorage } from '@src/store/routines';
 import { activePersona, personasStorage } from '@src/store/personas';
 import { historyStorage } from '@src/store/history';
@@ -105,6 +114,8 @@ export class RunManager {
   #sessions = new Map<string, Session>();
   /** The mode of a conversation with a run, read by the page header each turn (the user may change it). */
   #modes = new Map<string, Conversation['mode']>();
+  /** The external MCP tools a run was offered: agent tool name to its server and original tool name. */
+  #mcpTools = new Map<string, Map<string, { server: McpServerConfig; tool: string }>>();
   #records = new Map<string, RunRecord>();
   readonly scope: TabScope;
   /** The glow on the pages a working run acts on. */
@@ -209,6 +220,7 @@ export class RunManager {
   #stop(conversationId: string): void {
     this.#pausedByInput.delete(conversationId);
     this.#runs.get(conversationId)?.controller.abort();
+    void stopSpeaking();
     this.broker.withdrawAll(conversationId);
     const returned = this.#queues.get(conversationId)?.splice(0) ?? [];
     this.#emitQueue(conversationId, returned);
@@ -307,7 +319,10 @@ export class RunManager {
   async #openSession(conversationId: string): Promise<Session> {
     const controller = await controllerReady;
     await this.permissions.ready();
+    const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
     const session = createAgentSession(controller, {
+      // The user's opt-in for password manager access: without it secret fields stay the user's step.
+      allowSecretInput: settings.passwordManagerEnabled,
       decideWrite: question => this.permissions.decide(this.#modes.get(conversationId) ?? 'ask', question),
       urlPolicy: { allow: [], deny: [], blocked: this.permissions.blockedSites() },
       // The watching rule: a tab becomes visible only while the user is on the conversation's tabs.
@@ -1121,6 +1136,42 @@ export class RunManager {
    * permission, which only a user's click can allow: until it is allowed, the card asks in Auto mode too, and the file
    * is never saved without it.
    */
+  /** The MCP tools of the enabled servers, listed in parallel; a server that fails offers no tools this run. */
+  async #mcpToolsForRun(
+    servers: McpServerConfig[],
+    keys: Record<string, string>,
+  ): Promise<{ tools: AgentTool[]; byName: Map<string, { server: McpServerConfig; tool: string }> }> {
+    const byName = new Map<string, { server: McpServerConfig; tool: string }>();
+    if (!servers.length) return { tools: [], byName };
+    const listed = await Promise.all(
+      servers.map(async server => {
+        try {
+          return { server, tools: await listMcpTools(server, keys[MCP_TOKEN_KEY(server.id)]) };
+        } catch {
+          return { server, tools: [] as McpToolInfo[] };
+        }
+      }),
+    );
+    const taken = new Set<string>();
+    const tools: AgentTool[] = [];
+    for (const { server, tools: infos } of listed) {
+      for (const info of infos) {
+        const name = mcpToolName(server, info.name, taken);
+        tools.push({
+          name,
+          source: 'agent',
+          group: 'working',
+          description: `${(info.description ?? `MCP tool ${info.name}`)
+            .trim()
+            .slice(0, 1_000)} (MCP server "${server.name}"${info.annotations?.readOnlyHint ? '; read-only' : ''})`,
+          parameters: mcpParameters(info.inputSchema),
+        });
+        byName.set(name, { server, tool: info.name });
+      }
+    }
+    return { tools, byName };
+  }
+
   async #agentTool(
     conversationId: string,
     call: ToolCallRequest,
@@ -1160,8 +1211,42 @@ export class RunManager {
       return { text: `todo · ${done}/${items.length} done\n${lines.join('\n')}`, isError: false };
     }
     if (call.toolName === 'remember') {
+      const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
+      const wanted = typeof args.text === 'string' ? args.text : '';
+      if (settings.memoryProvider === 'mem0') {
+        const key = (await keysStorage.get()).mem0;
+        if (!key) {
+          return {
+            text: 'error MEMORY_PROVIDER (nothing saved)\nMem0 hosted memory is on, but there is no Mem0 API key. Add one in Settings → Memory, or switch back to local memory.',
+            isError: true,
+          };
+        }
+        let existing: Awaited<ReturnType<typeof listHostedMemories>>;
+        try {
+          existing = await listHostedMemories(key, settings.memoryMem0UserId);
+        } catch (error) {
+          return {
+            text: `error MEMORY_PROVIDER (nothing saved)\n${error instanceof Error ? error.message : String(error)}`,
+            isError: true,
+          };
+        }
+        const check = checkMemory(wanted, existing);
+        if (!check.ok) return { text: `error INVALID_ARGUMENT (nothing saved)\n${check.reason}`, isError: true };
+        if (existing.some(n => n.text.toLowerCase() === check.text.toLowerCase())) {
+          return { text: `remember · already saved: ${check.text}`, isError: false };
+        }
+        try {
+          await addHostedMemory(key, settings.memoryMem0UserId, check.text);
+        } catch (error) {
+          return {
+            text: `error MEMORY_PROVIDER (nothing saved)\n${error instanceof Error ? error.message : String(error)}`,
+            isError: true,
+          };
+        }
+        return { text: `remember · saved to Mem0: ${check.text}`, isError: false };
+      }
       const existing = await memoryStorage.get();
-      const check = checkMemory(typeof args.text === 'string' ? args.text : '', existing);
+      const check = checkMemory(wanted, existing);
       if (!check.ok) return { text: `error INVALID_ARGUMENT (nothing saved)\n${check.reason}`, isError: true };
       if (existing.some(n => n.text.toLowerCase() === check.text.toLowerCase())) {
         return { text: `remember · already saved: ${check.text}`, isError: false };
@@ -1172,6 +1257,33 @@ export class RunManager {
     }
     if (call.toolName === 'forget') {
       const id = typeof args.id === 'string' ? args.id : '';
+      const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
+      if (settings.memoryProvider === 'mem0') {
+        const key = (await keysStorage.get()).mem0;
+        if (!key) {
+          return {
+            text: 'error MEMORY_PROVIDER (nothing deleted)\nMem0 hosted memory is on, but there is no Mem0 API key. Add one in Settings → Memory, or switch back to local memory.',
+            isError: true,
+          };
+        }
+        try {
+          const existing = await listHostedMemories(key, settings.memoryMem0UserId);
+          const found = existing.find(n => n.id === id);
+          if (!found) {
+            return {
+              text: `error NOT_FOUND (nothing deleted)\nThere is no Mem0 memory with id ${JSON.stringify(id)}.`,
+              isError: true,
+            };
+          }
+          await deleteHostedMemory(key, id);
+          return { text: `forget · deleted: ${found.text}`, isError: false };
+        } catch (error) {
+          return {
+            text: `error MEMORY_PROVIDER (nothing deleted)\n${error instanceof Error ? error.message : String(error)}`,
+            isError: true,
+          };
+        }
+      }
       const existing = await memoryStorage.get();
       const found = existing.find(n => n.id === id);
       if (!found) {
@@ -1182,6 +1294,113 @@ export class RunManager {
       }
       await memoryStorage.set(existing.filter(n => n.id !== id));
       return { text: `forget · deleted: ${found.text}`, isError: false };
+    }
+    if (call.toolName === 'fill_login') {
+      const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
+      if (!settings.passwordManagerEnabled) {
+        return {
+          text: 'error PASSWORD_MANAGER_OFF (nothing filled)\nPassword manager access is off. The user turns it on in Settings → Passwords.',
+          isError: true,
+        };
+      }
+      const session = this.#sessions.get(conversationId);
+      if (!session)
+        return { text: 'error NO_SESSION (nothing filled)\nThere is no open browser session.', isError: true };
+      const tabId = typeof args.tabId === 'number' ? args.tabId : session.activeTabId;
+      if (tabId === null || !session.hasTab(tabId)) {
+        return {
+          text: 'error NOT_FOUND (nothing filled)\nThat tab is not part of this conversation. Open or select the login page first.',
+          isError: true,
+        };
+      }
+      let entries: VaultEntry[];
+      try {
+        entries = await readVault();
+      } catch (error) {
+        return {
+          text: `error VAULT_LOCKED (nothing filled)\n${error instanceof Error ? error.message : String(error)}`,
+          isError: true,
+        };
+      }
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      const login = loginFor(entries, tab?.url ?? '');
+      if (!login) {
+        const host = vaultHost(tab?.url ?? '') ?? 'this page';
+        return {
+          text: `error NOT_FOUND (nothing filled)\nNo saved login matches ${host}. Ask the user to add or import it in Settings → Passwords, or to log in themselves.`,
+          isError: true,
+        };
+      }
+      let usernameRef = typeof args.usernameRef === 'string' ? args.usernameRef : undefined;
+      let passwordRef = typeof args.passwordRef === 'string' ? args.passwordRef : undefined;
+      if (!passwordRef || !usernameRef) {
+        const snap = await session.call('snapshot', { tabId });
+        if (!snap.ok) return { text: `error SNAPSHOT_FAILED (nothing filled)\n${snap.text}`, isError: true };
+        const boxes = await session.call('find', { tabId, role: 'textbox', limit: 40 });
+        const matches = boxes.ok ? ((boxes.data as Array<{ ref: string; line: string }> | undefined) ?? []) : [];
+        const isPassword = (line: string) => /password|passwd|pwd/i.test(line);
+        const usable = (line: string) => !/search/i.test(line);
+        if (!passwordRef) {
+          const fromBoxes = matches.find(m => isPassword(m.line));
+          if (fromBoxes) passwordRef = fromBoxes.ref;
+          else {
+            const extra = await session.call('find', { tabId, text: 'password', limit: 10 });
+            const found = extra.ok ? ((extra.data as Array<{ ref: string; line: string }> | undefined) ?? []) : [];
+            passwordRef = found[0]?.ref;
+          }
+        }
+        if (!usernameRef) {
+          const index = matches.findIndex(m => isPassword(m.line));
+          const before = (index > 0 ? matches.slice(0, index) : matches).filter(
+            m => usable(m.line) && !isPassword(m.line),
+          );
+          usernameRef = before.reverse().find(m => /user|email|login|phone|name/i.test(m.line))?.ref ?? before[0]?.ref;
+        }
+      }
+      if (!passwordRef) {
+        return {
+          text: 'error NOT_FOUND (nothing filled)\nCould not find the password field. Take a snapshot, then call fill_login with passwordRef (and usernameRef) from the snapshot.',
+          isError: true,
+        };
+      }
+      let filledUser = false;
+      if (usernameRef) {
+        const res = await session.call('set', { tabId, target: { ref: usernameRef }, value: login.username });
+        if (!res.ok) return { text: `error SET_FAILED (nothing filled)\n${res.text}`, isError: true };
+        filledUser = true;
+      }
+      const res = await session.call('set', { tabId, target: { ref: passwordRef }, value: login.password });
+      if (!res.ok) {
+        return {
+          text: `error SET_FAILED (${filledUser ? 'username filled, password not' : 'nothing filled'})\n${res.text}`,
+          isError: true,
+        };
+      }
+      return {
+        text: `fill_login · filled the saved login for ${login.name} (${vaultHost(login.url) ?? login.url})${filledUser ? '' : ' — password only'}. The form was not submitted; submit it as usual or let the user do it.`,
+        isError: false,
+      };
+    }
+    if (call.toolName.startsWith('mcp_')) {
+      const target = this.#mcpTools.get(conversationId)?.get(call.toolName);
+      if (!target) return { text: `error: ${call.toolName} is not available.`, isError: true };
+      const token = (await keysStorage.get())[MCP_TOKEN_KEY(target.server.id)];
+      try {
+        const result = await callMcpTool(target.server, token, target.tool, args, signal);
+        const lines = [
+          `mcp · ${target.server.name} · ${target.tool}${result.isError ? ' · error' : ''}`,
+          result.text || '(no content)',
+          ...(result.images.length
+            ? [`[${result.images.length} image(s) returned; images from MCP tools are not shown.]`]
+            : []),
+        ];
+        return { text: lines.join('\n'), isError: result.isError };
+      } catch (error) {
+        return {
+          text: `error MCP_FAILED (the MCP tool did not complete)\n${error instanceof Error ? error.message : String(error)}`,
+          isError: true,
+        };
+      }
     }
     if (call.toolName !== 'save_file') return { text: `error: ${call.toolName} is not available.`, isError: true };
     const check = checkSave(args);
@@ -1529,21 +1748,29 @@ export class RunManager {
         }
         this.#modes.set(conversationId, conversation.mode);
         // Everything the loop needs is independent of the session: read it in one batch.
-        const [session, shortcuts, savedMemories, personas, keys] = await Promise.all([
+        const servers = (await mcpServersStorage.get()).filter(s => s.enabled);
+        const keys =
+          settings.jevEnabled || settings.memoryProvider === 'mem0' || servers.length
+            ? await keysStorage.get()
+            : ({} as Record<string, string>);
+        const jevKey = settings.jevEnabled ? keys.jev : undefined;
+        const mem0Key = settings.memoryProvider === 'mem0' ? keys.mem0 : undefined;
+        const [session, shortcuts, savedMemories, personas, hostedMemories, mcpTools] = await Promise.all([
           this.#openSession(conversationId),
           listShortcuts(),
           memoryStorage.get(),
           personasStorage.get(),
-          settings.jevEnabled ? keysStorage.get() : Promise.resolve<Record<string, string>>({}),
+          mem0Key ? listHostedMemories(mem0Key, settings.memoryMem0UserId).catch(() => null) : Promise.resolve(null),
+          this.#mcpToolsForRun(servers, keys),
         ]);
         record.tabs = session.tabIds();
         const skills = shortcuts
           .filter(s => s.expose)
           .map(s => ({ name: s.name, description: s.description.trim().slice(0, 200) }));
-        const memories = savedMemories.map(m => ({ id: m.id, text: m.text }));
+        const memories = (hostedMemories ?? savedMemories).map(m => ({ id: m.id, text: m.text }));
         const persona = activePersona(personas);
-        const jevKey = settings.jevEnabled ? keys.jev : undefined;
         const jevThreshold = Math.min(0.99, Math.max(0.5, settings.jevThreshold || 0.85));
+        this.#mcpTools.set(conversationId, mcpTools.byName);
         // The finish check: Jev when it has a key, else the chosen decision model. A model that cannot run is skipped.
         const decision =
           !jevKey && settings.decisionModel
@@ -1562,7 +1789,11 @@ export class RunManager {
         const tools = toolsForRun({
           vision: model.profile.vision,
           skills,
-          agentTools: settings.tokenSaver && settings.tokenSaverCap ? [READ_TOOL_OUTPUT_TOOL] : [],
+          agentTools: [
+            ...(settings.tokenSaver && settings.tokenSaverCap ? [READ_TOOL_OUTPUT_TOOL] : []),
+            ...(settings.passwordManagerEnabled ? [LOGIN_TOOL] : []),
+            ...mcpTools.tools,
+          ],
         });
         const loop = new AgentLoop({
           conversationId,
@@ -1607,6 +1838,8 @@ export class RunManager {
         loopRef = loop;
         loop.hasSteering = () => (this.#queues.get(conversationId)?.length ?? 0) > 0;
         end = await loop.run();
+        // Only the final answer is read aloud, and only when the run did not fail.
+        if (end.summary && end.outcome !== 'failed') void speakFinalAnswer(end.summary, controller.signal);
         record.turns += end.turns;
         record.usage = addUsage(record.usage, end.usage);
         record.outcome = end.outcome;
@@ -1641,6 +1874,7 @@ export class RunManager {
         }
         this.#runs.delete(conversationId);
         this.#records.delete(conversationId);
+        this.#mcpTools.delete(conversationId);
         this.broker.withdrawAll(conversationId);
         // When a run ends the debugger is detached; the next run attaches again and starts fresh.
         await this.#closeSession(conversationId);
@@ -1701,3 +1935,32 @@ async function openStartPage(tabId: number, url: string): Promise<void> {
     chrome.tabs.update(tabId, { url }).catch(done);
   });
 }
+
+/** An MCP tool's input schema as the model sees it: a plain JSON Schema object, always an object type. */
+function mcpParameters(schema: unknown): Record<string, unknown> {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema))
+    return { type: 'object', properties: {}, additionalProperties: true };
+  const s = { ...(schema as Record<string, unknown>) };
+  delete s.$schema;
+  if (s.type !== 'object') return { type: 'object', properties: {}, additionalProperties: true };
+  if (!s.properties || typeof s.properties !== 'object' || Array.isArray(s.properties)) s.properties = {};
+  return s;
+}
+
+/** The tool that fills a saved login from the user's vault; offered only when the user turned password access on. */
+const LOGIN_TOOL: AgentTool = {
+  name: 'fill_login',
+  source: 'agent',
+  group: 'working',
+  description:
+    "Fill the saved login that matches the current page from the user's password vault. Call it on a login page; pass passwordRef and usernameRef from the latest snapshot when you know them. It fills the fields and does not submit. The password is never shown.",
+  parameters: {
+    type: 'object',
+    properties: {
+      tabId: { type: 'number', description: 'The tab with the login form; defaults to the current tab' },
+      usernameRef: { type: 'string', description: 'The username or email field ref from the latest snapshot' },
+      passwordRef: { type: 'string', description: 'The password field ref from the latest snapshot' },
+    },
+    additionalProperties: false,
+  },
+};

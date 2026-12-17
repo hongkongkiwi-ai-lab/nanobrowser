@@ -12,7 +12,7 @@ Nanobrowser is licensed under the Apache License 2.0. All source code is public 
 
 - Nanobrowser runs entirely in your browser. There is no Nanobrowser server, and no account.
 - Your conversations, attachments, saved shortcuts, saved routines, saved memory notes, personas, version history snapshots, custom instructions, site settings and other settings are stored locally in your browser.
-- Your logins and cookies never leave your browser through Nanobrowser.
+- Your logins and cookies never leave your browser through Nanobrowser. When you turn on password manager access in Settings → Passwords, logins you add or import are kept in an encrypted vault in your browser; its passphrase and unlocked key stay in this browser session, and the agent can fill a saved login for the page only when you turned that access on.
 - The values of password, payment-card and one-time-code fields are hidden from the AI model.
 
 ## Settings sync
@@ -38,6 +38,10 @@ To work, Nanobrowser sends data directly from your browser to the AI providers y
 
 - **Your model provider** (for example Anthropic, OpenAI, Google, OpenRouter, or a local server such as Ollama): your messages, your attachments, your saved memory notes, personas and custom instructions, the content of the tabs the agent works in, and, for models that can see images, screenshots of those tabs.
 - **Your voice model provider** (OpenAI, Google, or the OpenAI-compatible server you configure), only if you turn on voice input: the audio of each recording. Recordings are not kept.
+- **Mem0 Platform**, only if you choose hosted memory in Settings → Memory: the notes the agent saves and the Mem0 user id you set. Mem0 stores them at api.mem0.ai. With local memory (the default) notes stay in your browser.
+- **Your speech provider** (OpenAI or Google), only if you turn on "Read answers aloud": the final answer of a finished run, and nothing else from the conversation.
+- **External MCP servers** you add in Settings → MCP: the tool names, arguments and results that the model sends and receives through that server. The server's address and token are kept in your browser and sent only to that server.
+- **An external MCP client**, only if you turn on the MCP bridge (off by default): that client asks the extension to use the browser tools, through the local companion in mcp-bridge/. The bridge listens on 127.0.0.1 only and needs the token you made in Settings → MCP.
 
 How these providers handle your data is governed by their own privacy policies. If you use a local model, the data stays on your computer.
 

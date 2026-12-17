@@ -18,6 +18,8 @@ export type { CatalogueRow, ReasoningEffort, ReasoningSupport, WireEffort } from
 export * from './connection';
 export * from './model-info';
 export * from './transcribe';
+export * from './speech';
+export * from './memory-hosted';
 export { ScriptedModel } from './scripted';
 export type { ScriptedReply, ScriptedCall } from './scripted';
 export type { ModelMessage } from 'ai';
