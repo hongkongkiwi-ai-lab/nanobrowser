@@ -720,5 +720,7 @@
   "memory.zepHint": "Zep Cloud 把筆記存為訊息，並據此建立知識圖譜。單一筆記請在 Zep 控制台刪除；此處的列表為唯讀。",
   "vault.deleteConfirm": "刪除密碼庫和所有已儲存的登入資訊？此操作無法復原。",
   "voice.spokenTitle": "語音朗讀",
-  "voice.spokenDescription": "朗讀已完成回答的重點。只朗讀最終總結，不朗讀中間步驟。"
+  "voice.spokenDescription": "朗讀已完成回答的重點。只朗讀最終總結，不朗讀中間步驟。",
+  "msg.branch": "從此處分岔",
+  "fork.failed": "無法分岔此對話。訊息可能已不存在。"
 }

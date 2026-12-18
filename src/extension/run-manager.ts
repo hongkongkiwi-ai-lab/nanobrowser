@@ -28,6 +28,7 @@ import {
   putBlob,
   titleFrom,
   updateConversation,
+  forkConversation,
 } from '@src/store/conversations';
 import { DEFAULT_SETTINGS, getLive, keysStorage, removeLive, setLive, settingsStorage } from '@src/store/settings';
 import type { Settings } from '@src/store/settings';
@@ -666,6 +667,14 @@ export class RunManager {
       case 'set-model':
         await this.#setModel(command.conversationId, { model: command.model, reasoning: command.reasoning });
         return;
+      case 'fork': {
+        const created = await forkConversation(command.conversationId, command.entryId);
+        if (!created || connection.tabId === null) {
+          this.journal.direct(connection.conversationId, connection.sink, { type: 'error', message: 'fork.failed' });
+          return;
+        }
+        return this.#subscribe(connection, connection.tabId, created.id);
+      }
       case 'history':
         return this.#history(connection, command.query);
       case 'rename': {

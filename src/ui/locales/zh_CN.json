@@ -720,5 +720,7 @@
   "memory.zepHint": "Zep Cloud 把笔记存为消息，并据此建立知识图谱。单条笔记请在 Zep 控制台删除；此处的列表为只读。",
   "vault.deleteConfirm": "删除密码库和所有已保存的登录信息？此操作无法撤销。",
   "voice.spokenTitle": "语音朗读",
-  "voice.spokenDescription": "朗读已完成回答的要点。只朗读最终总结，不朗读中间步骤。"
+  "voice.spokenDescription": "朗读已完成回答的要点。只朗读最终总结，不朗读中间步骤。",
+  "msg.branch": "从此处分叉",
+  "fork.failed": "无法分叉此对话。消息可能已不存在。"
 }

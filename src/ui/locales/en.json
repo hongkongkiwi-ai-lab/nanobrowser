@@ -720,5 +720,7 @@
   "memory.zepHint": "Zep Cloud stores notes as messages and builds a knowledge graph from them. Delete a single note in the Zep dashboard; the notes list here is read-only.",
   "vault.deleteConfirm": "Delete the vault and every saved login? This cannot be undone.",
   "voice.spokenTitle": "Spoken replies",
-  "voice.spokenDescription": "Read the key line of a finished answer aloud. Only the final summary is spoken, never the steps in between."
+  "voice.spokenDescription": "Read the key line of a finished answer aloud. Only the final summary is spoken, never the steps in between.",
+  "msg.branch": "Branch from here",
+  "fork.failed": "Could not branch this chat. The message may be gone."
 }
