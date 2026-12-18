@@ -30,6 +30,7 @@ import {
   updateConversation,
 } from '@src/store/conversations';
 import { DEFAULT_SETTINGS, getLive, keysStorage, removeLive, setLive, settingsStorage } from '@src/store/settings';
+import type { Settings } from '@src/store/settings';
 import { NOTE_LABEL, RunWriter } from '@src/agent/records';
 import { planRestore, RESTART_NOTE, takenOver } from '@src/agent/restore';
 import { runCompaction } from '@src/agent/compaction';
@@ -67,9 +68,12 @@ import { draftPlaybook } from './playbooks';
 import { checkMemory, memoryStorage } from '@src/store/memory';
 import { MCP_TOKEN_KEY, mcpServersStorage, mcpToolName } from '@src/store/mcp';
 import type { McpServerConfig } from '@src/store/mcp';
-import { addHostedMemory, deleteHostedMemory, listHostedMemories } from '@src/llm/memory-hosted';
+import { addHostedMemory, deleteHostedMemory, hostedMemoryCanDelete, listHostedMemories } from '@src/llm/memory-hosted';
+import type { HostedMemoryProviderId } from '@src/llm/memory-hosted';
 import { callMcpTool, listMcpTools } from './mcp-client';
 import { speakFinalAnswer, stopSpeaking } from './speech';
+import { registeredAgentTools } from './agent-tools';
+import './tools-login';
 import { loginFor, readVault, vaultHost } from '@src/store/vault';
 import type { VaultEntry } from '@src/store/vault';
 import type { McpToolInfo } from './mcp-client';
@@ -1213,17 +1217,19 @@ export class RunManager {
     if (call.toolName === 'remember') {
       const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
       const wanted = typeof args.text === 'string' ? args.text : '';
-      if (settings.memoryProvider === 'mem0') {
-        const key = (await keysStorage.get()).mem0;
+      const provider = hostedProvider(settings);
+      if (provider) {
+        const name = HOSTED_MEMORY_NAME[provider];
+        const key = (await keysStorage.get())[provider];
         if (!key) {
           return {
-            text: 'error MEMORY_PROVIDER (nothing saved)\nMem0 hosted memory is on, but there is no Mem0 API key. Add one in Settings → Memory, or switch back to local memory.',
+            text: `error MEMORY_PROVIDER (nothing saved)\n${name} hosted memory is on, but there is no ${name} API key. Add one in Settings → Memory, or switch back to local memory.`,
             isError: true,
           };
         }
         let existing: Awaited<ReturnType<typeof listHostedMemories>>;
         try {
-          existing = await listHostedMemories(key, settings.memoryMem0UserId);
+          existing = await listHostedMemories(provider, key, settings.memoryHostedUserId);
         } catch (error) {
           return {
             text: `error MEMORY_PROVIDER (nothing saved)\n${error instanceof Error ? error.message : String(error)}`,
@@ -1236,14 +1242,14 @@ export class RunManager {
           return { text: `remember · already saved: ${check.text}`, isError: false };
         }
         try {
-          await addHostedMemory(key, settings.memoryMem0UserId, check.text);
+          await addHostedMemory(provider, key, settings.memoryHostedUserId, check.text);
         } catch (error) {
           return {
             text: `error MEMORY_PROVIDER (nothing saved)\n${error instanceof Error ? error.message : String(error)}`,
             isError: true,
           };
         }
-        return { text: `remember · saved to Mem0: ${check.text}`, isError: false };
+        return { text: `remember · saved to ${name}: ${check.text}`, isError: false };
       }
       const existing = await memoryStorage.get();
       const check = checkMemory(wanted, existing);
@@ -1258,24 +1264,32 @@ export class RunManager {
     if (call.toolName === 'forget') {
       const id = typeof args.id === 'string' ? args.id : '';
       const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS;
-      if (settings.memoryProvider === 'mem0') {
-        const key = (await keysStorage.get()).mem0;
+      const provider = hostedProvider(settings);
+      if (provider) {
+        const name = HOSTED_MEMORY_NAME[provider];
+        const key = (await keysStorage.get())[provider];
         if (!key) {
           return {
-            text: 'error MEMORY_PROVIDER (nothing deleted)\nMem0 hosted memory is on, but there is no Mem0 API key. Add one in Settings → Memory, or switch back to local memory.',
+            text: `error MEMORY_PROVIDER (nothing deleted)\n${name} hosted memory is on, but there is no ${name} API key. Add one in Settings → Memory, or switch back to local memory.`,
+            isError: true,
+          };
+        }
+        if (!hostedMemoryCanDelete(provider)) {
+          return {
+            text: `error MEMORY_PROVIDER (nothing deleted)\n${name} cannot delete one note through its API. The user can remove it in the ${name} dashboard.`,
             isError: true,
           };
         }
         try {
-          const existing = await listHostedMemories(key, settings.memoryMem0UserId);
+          const existing = await listHostedMemories(provider, key, settings.memoryHostedUserId);
           const found = existing.find(n => n.id === id);
           if (!found) {
             return {
-              text: `error NOT_FOUND (nothing deleted)\nThere is no Mem0 memory with id ${JSON.stringify(id)}.`,
+              text: `error NOT_FOUND (nothing deleted)\nThere is no ${name} note with id ${JSON.stringify(id)}.`,
               isError: true,
             };
           }
-          await deleteHostedMemory(key, id);
+          await deleteHostedMemory(provider, key, settings.memoryHostedUserId, id);
           return { text: `forget · deleted: ${found.text}`, isError: false };
         } catch (error) {
           return {
@@ -1749,25 +1763,33 @@ export class RunManager {
         this.#modes.set(conversationId, conversation.mode);
         // Everything the loop needs is independent of the session: read it in one batch.
         const servers = (await mcpServersStorage.get()).filter(s => s.enabled);
+        const memoryPlatform = hostedProvider(settings);
         const keys =
-          settings.jevEnabled || settings.memoryProvider === 'mem0' || servers.length
+          settings.jevEnabled || memoryPlatform !== null || servers.length
             ? await keysStorage.get()
             : ({} as Record<string, string>);
         const jevKey = settings.jevEnabled ? keys.jev : undefined;
-        const mem0Key = settings.memoryProvider === 'mem0' ? keys.mem0 : undefined;
-        const [session, shortcuts, savedMemories, personas, hostedMemories, mcpTools] = await Promise.all([
+        const memoryKey = memoryPlatform ? keys[memoryPlatform] : undefined;
+        const [session, shortcuts, savedMemories, personas, hostedMemories, mcpTools, vaultTools] = await Promise.all([
           this.#openSession(conversationId),
           listShortcuts(),
           memoryStorage.get(),
           personasStorage.get(),
-          mem0Key ? listHostedMemories(mem0Key, settings.memoryMem0UserId).catch(() => null) : Promise.resolve(null),
+          memoryKey && memoryPlatform
+            ? listHostedMemories(memoryPlatform, memoryKey, settings.memoryHostedUserId).catch(() => null)
+            : Promise.resolve(null),
           this.#mcpToolsForRun(servers, keys),
+          registeredAgentTools({ conversationId, settings, keys }),
         ]);
         record.tabs = session.tabIds();
         const skills = shortcuts
           .filter(s => s.expose)
           .map(s => ({ name: s.name, description: s.description.trim().slice(0, 200) }));
-        const memories = (hostedMemories ?? savedMemories).map(m => ({ id: m.id, text: m.text }));
+        // A hosted platform whose notes could not be read does not fall back to stale local notes.
+        const memories = (hostedMemories ?? (memoryPlatform ? [] : savedMemories)).map(m => ({
+          id: m.id,
+          text: m.text,
+        }));
         const persona = activePersona(personas);
         const jevThreshold = Math.min(0.99, Math.max(0.5, settings.jevThreshold || 0.85));
         this.#mcpTools.set(conversationId, mcpTools.byName);
@@ -1791,7 +1813,7 @@ export class RunManager {
           skills,
           agentTools: [
             ...(settings.tokenSaver && settings.tokenSaverCap ? [READ_TOOL_OUTPUT_TOOL] : []),
-            ...(settings.passwordManagerEnabled ? [LOGIN_TOOL] : []),
+            ...vaultTools,
             ...mcpTools.tools,
           ],
         });
@@ -1947,20 +1969,13 @@ function mcpParameters(schema: unknown): Record<string, unknown> {
   return s;
 }
 
-/** The tool that fills a saved login from the user's vault; offered only when the user turned password access on. */
-const LOGIN_TOOL: AgentTool = {
-  name: 'fill_login',
-  source: 'agent',
-  group: 'working',
-  description:
-    "Fill the saved login that matches the current page from the user's password vault. Call it on a login page; pass passwordRef and usernameRef from the latest snapshot when you know them. It fills the fields and does not submit. The password is never shown.",
-  parameters: {
-    type: 'object',
-    properties: {
-      tabId: { type: 'number', description: 'The tab with the login form; defaults to the current tab' },
-      usernameRef: { type: 'string', description: 'The username or email field ref from the latest snapshot' },
-      passwordRef: { type: 'string', description: 'The password field ref from the latest snapshot' },
-    },
-    additionalProperties: false,
-  },
+const HOSTED_MEMORY_NAME: Record<HostedMemoryProviderId, string> = {
+  mem0: 'Mem0',
+  zep: 'Zep Cloud',
+  supermemory: 'Supermemory',
 };
+
+/** The hosted memory platform in use, or null when notes stay local. */
+function hostedProvider(settings: Settings): HostedMemoryProviderId | null {
+  return settings.memoryProvider === 'local' ? null : settings.memoryProvider;
+}

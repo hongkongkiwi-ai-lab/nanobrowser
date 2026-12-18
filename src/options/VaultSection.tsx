@@ -131,12 +131,13 @@ function VaultCard() {
               <Button
                 variant="ghost"
                 disabled={busy}
-                onClick={() =>
+                onClick={() => {
+                  if (!window.confirm(t('vault.deleteConfirm'))) return;
                   void run(async () => {
                     await deleteVault();
                     setPassphrase('');
-                  })
-                }>
+                  });
+                }}>
                 {t('vault.deleteVault')}
               </Button>
             ) : null}
@@ -153,11 +154,12 @@ function VaultCard() {
             <Button
               variant="ghost"
               disabled={busy}
-              onClick={() =>
+              onClick={() => {
+                if (!window.confirm(t('vault.deleteConfirm'))) return;
                 void run(async () => {
                   await deleteVault();
-                })
-              }>
+                });
+              }}>
               {t('vault.deleteVault')}
             </Button>
           </div>

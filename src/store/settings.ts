@@ -14,7 +14,9 @@ import type { ProxyEnv } from '../llm/proxy';
 export type UiLanguage = 'auto' | 'en' | 'zh_CN' | 'zh_TW';
 export type Theme = 'system' | 'light' | 'dark';
 /** Where saved memory notes live: in this browser, or in the hosted Mem0 platform. */
-export type MemoryProvider = 'local' | 'mem0';
+export type MemoryProvider = 'local' | 'mem0' | 'zep' | 'supermemory';
+
+const MEMORY_PROVIDERS: readonly MemoryProvider[] = ['mem0', 'zep', 'supermemory'];
 
 export interface Settings {
   defaultMode: PermissionMode;
@@ -67,8 +69,8 @@ export interface Settings {
   jevThreshold: number;
   /** Where saved memory notes live. Mem0 needs a key and sends the notes to api.mem0.ai. */
   memoryProvider: MemoryProvider;
-  /** The Mem0 user id the hosted notes are scoped to. */
-  memoryMem0UserId: string;
+  /** The user id the hosted notes are scoped to (on the chosen memory platform). */
+  memoryHostedUserId: string;
   /** The MCP bridge: lets an outside MCP client drive the layer through a companion process. Off by default. */
   mcpBridgeEnabled: boolean;
   /** The localhost port the bridge companion listens on. */
@@ -112,7 +114,7 @@ export const DEFAULT_SETTINGS: Settings = {
   jevEnabled: false,
   jevThreshold: 0.85,
   memoryProvider: 'local',
-  memoryMem0UserId: 'nanobrowser',
+  memoryHostedUserId: 'nanobrowser',
   mcpBridgeEnabled: false,
   mcpBridgePort: 8790,
   ttsEnabled: false,
@@ -169,11 +171,13 @@ export function mergeSettings(stored: unknown): Settings {
   const port = Number(merged.mcpBridgePort);
   merged.mcpBridgePort =
     Number.isInteger(port) && port >= 1024 && port <= 65535 ? port : DEFAULT_SETTINGS.mcpBridgePort;
-  merged.memoryProvider = merged.memoryProvider === 'mem0' ? 'mem0' : 'local';
-  merged.memoryMem0UserId =
-    typeof merged.memoryMem0UserId === 'string' && merged.memoryMem0UserId.trim()
-      ? merged.memoryMem0UserId.trim().slice(0, 64)
-      : DEFAULT_SETTINGS.memoryMem0UserId;
+  merged.memoryProvider = MEMORY_PROVIDERS.includes(merged.memoryProvider) ? merged.memoryProvider : 'local';
+  // The first hosted-memory build stored the user id as `memoryMem0UserId`; keep its value.
+  const legacyUserId = (raw as { memoryMem0UserId?: unknown }).memoryMem0UserId;
+  const storedUserId = (raw as { memoryHostedUserId?: unknown }).memoryHostedUserId;
+  const userId = storedUserId ?? legacyUserId;
+  merged.memoryHostedUserId =
+    typeof userId === 'string' && userId.trim() ? userId.trim().slice(0, 64) : DEFAULT_SETTINGS.memoryHostedUserId;
   merged.defaultMode = legacyMode ?? (isPermissionMode(raw.defaultMode) ? raw.defaultMode : 'ask');
   merged.theme = merged.theme === 'light' || merged.theme === 'dark' ? merged.theme : 'system';
   merged.uiLanguage =

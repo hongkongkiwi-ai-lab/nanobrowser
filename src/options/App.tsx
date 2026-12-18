@@ -20,15 +20,17 @@ import { AboutSection } from './AboutSection';
 import { Logo } from '@src/ui/icons';
 import { websiteUrl } from '@src/ui/links';
 
+// Ordered from the agent's own setup to the browser's data: how it looks and which models it uses, what it may
+// do and remember, then the tools and routines that extend it, then history, data and About.
 const SECTIONS: Array<{ id: string; label: MessageKey; render: () => JSX.Element }> = [
   { id: 'general', label: 'settings.nav.general', render: () => <GeneralSection /> },
   { id: 'providers', label: 'settings.nav.providers', render: () => <ProvidersSection /> },
   { id: 'permissions', label: 'settings.nav.permissions', render: () => <PermissionsSection /> },
+  { id: 'memory', label: 'settings.nav.memory', render: () => <MemorySection /> },
   { id: 'passwords', label: 'settings.nav.passwords', render: () => <VaultSection /> },
   { id: 'shortcuts', label: 'settings.nav.shortcuts', render: () => <ShortcutsSection /> },
   { id: 'playbooks', label: 'settings.nav.playbooks', render: () => <PlaybooksSection /> },
   { id: 'routines', label: 'settings.nav.routines', render: () => <RoutinesSection /> },
-  { id: 'memory', label: 'settings.nav.memory', render: () => <MemorySection /> },
   { id: 'mcp', label: 'settings.nav.mcp', render: () => <McpSection /> },
   { id: 'history', label: 'settings.nav.history', render: () => <HistorySection /> },
   { id: 'data', label: 'settings.nav.data', render: () => <DataSection /> },

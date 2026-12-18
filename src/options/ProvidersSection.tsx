@@ -28,7 +28,7 @@ import type { ModelRef } from '@src/store/types';
 import { newId } from '@src/store/conversations';
 import { Button, Input, Notice, Select } from '@src/ui/components';
 import { SettingsCard } from './SettingsCard';
-import { VoiceCard } from './VoiceCard';
+import { SpokenCard, VoiceCard } from './VoiceCard';
 import { listProblem, saveTest, testModel, wholeTestOnAdd } from './model-test';
 import { formatHeaderLines, parseHeaderLines } from './headers';
 import { effortRow } from '@src/side-panel/ModelMenu';
@@ -239,6 +239,7 @@ export function ProvidersSection() {
         ) : null}
       </SettingsCard>
       <VoiceCard />
+      <SpokenCard />
       <SettingsCard title={t('settings.nav.providers')} className="flex flex-col gap-4">
         <Notice tone="ok">{t('models.keysNote')}</Notice>
         {providers.length ? (

@@ -59,12 +59,14 @@ function approve(detail: Omit<ApprovalDetail, 'approve' | 'decline'>, signal: Ab
     const id = `bp${++promptSeq}`;
     let done = false;
     let windowId: number | undefined;
+    let onClosed: ((closedId: number) => void) | undefined;
     const finish = (ok: boolean) => {
       if (done) return;
       done = true;
       pendingApprovals.delete(id);
       clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
+      if (onClosed) chrome.windows.onRemoved.removeListener(onClosed);
       void chrome.storage.session.remove(PROMPT_KEY(id));
       if (windowId !== undefined) void chrome.windows.remove(windowId).catch(() => undefined);
       resolve(ok);
@@ -86,6 +88,21 @@ function approve(detail: Omit<ApprovalDetail, 'approve' | 'decline'>, signal: Ab
           height: 400,
         });
         windowId = win?.id;
+        // Closing the popup without a choice is a decline; the remove call above then finds no window.
+        if (done) {
+          if (windowId !== undefined) void chrome.windows.remove(windowId).catch(() => undefined);
+          return;
+        }
+        if (windowId !== undefined) {
+          const idToWatch = windowId;
+          onClosed = (closedId: number) => {
+            if (closedId === idToWatch) {
+              windowId = undefined;
+              finish(false);
+            }
+          };
+          chrome.windows.onRemoved.addListener(onClosed);
+        }
       } catch {
         finish(false);
       }

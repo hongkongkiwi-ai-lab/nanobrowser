@@ -1,6 +1,6 @@
 // Settings → Providers → Voice input: the voice model that turns a recording into text, offered for each OpenAI,
 // Gemini, or OpenAI-compatible provider, and the language spoken. The microphone's status is in Settings → Permissions.
-// Voice input uses a provider's model, so its card sits with them.
+// Spoken replies use a provider's speech model, so both cards sit with the providers.
 import { useEffect, useState } from 'react';
 import {
   kindSupportsSpeech,
@@ -67,14 +67,6 @@ export function VoiceCard() {
   const chosen = settings.voiceModel ? `${settings.voiceModel.providerId}\u0000${settings.voiceModel.model}` : '';
   const current = choices.some(c => c.value === chosen) ? chosen : '';
 
-  const speechChoices = providers
-    .filter(p => kindSupportsSpeech(p.kind) && !!keys[p.id]?.trim())
-    .flatMap(p =>
-      speechModelsFor(p.kind).map(m => ({ value: `${p.id}\u0000${m.id}`, label: `${p.name} · ${m.label}` })),
-    );
-  const speechChosen = settings.ttsModel ? `${settings.ttsModel.providerId}\u0000${settings.ttsModel.model}` : '';
-  const speechCurrent = speechChoices.some(c => c.value === speechChosen) ? speechChosen : '';
-
   const set = (patch: Partial<typeof settings>) => void settingsStorage.set(s => ({ ...s, ...patch }));
 
   return (
@@ -112,6 +104,28 @@ export function VoiceCard() {
           ))}
         </Select>
       </SettingsRow>
+    </SettingsCard>
+  );
+}
+
+/** Settings → Providers → Spoken replies: reads the key line of a finished answer aloud (OpenAI or Gemini speech). */
+export function SpokenCard() {
+  const settings = useStorage(settingsStorage, DEFAULT_SETTINGS);
+  const providers = useStorage(providersStorage, EMPTY_PROVIDERS);
+  const keys = useStorage(keysStorage, EMPTY_KEYS);
+  const speechChoices = providers
+    .filter(p => kindSupportsSpeech(p.kind) && !!keys[p.id]?.trim())
+    .flatMap(p =>
+      speechModelsFor(p.kind).map(m => ({ value: `${p.id}\u0000${m.id}`, label: `${p.name} · ${m.label}` })),
+    );
+  const speechChosen = settings.ttsModel ? `${settings.ttsModel.providerId}\u0000${settings.ttsModel.model}` : '';
+  const speechCurrent = speechChoices.some(c => c.value === speechChosen) ? speechChosen : '';
+  const set = (patch: Partial<typeof settings>) => void settingsStorage.set(s => ({ ...s, ...patch }));
+  return (
+    <SettingsCard
+      title={t('voice.spokenTitle')}
+      description={t('voice.spokenDescription')}
+      className="flex flex-col gap-6">
       <SettingsRow label={t('voice.readAloud')} description={t('voice.readAloudHint')}>
         <Switch
           aria-label={t('voice.readAloud')}
