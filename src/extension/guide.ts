@@ -110,7 +110,7 @@ export function drawGuide(mark: GuideMark): boolean {
     .box { position:fixed; border:3px solid rgb(0 115 220 / 0.95); border-radius:6px; box-shadow:0 0 0 4px rgb(0 115 220 / 0.18); pointer-events:none; }
     .banner { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); max-width:min(560px, calc(100vw - 32px)); background:#111827; color:#f9fafb; font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; padding:10px 14px; border-radius:10px; box-shadow:0 8px 24px rgb(0 0 0 / 0.28); pointer-events:none; }
     .banner b { color:#93c5fd; font-weight:600; margin-right:6px; }
-  </style><div class="box" hidden></div><div class="banner"><b>Nanobrowser guide</b><span></span></div>`;
+  </style><div class="box" hidden></div><div class="banner"><b>Super Nanobrowser guide</b><span></span></div>`;
   document.documentElement.appendChild(host);
   const box = root.querySelector<HTMLElement>('.box')!;
   const label = root.querySelector<HTMLElement>('.banner span')!;

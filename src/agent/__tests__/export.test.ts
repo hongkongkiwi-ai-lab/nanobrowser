@@ -96,7 +96,7 @@ describe('export', () => {
 
     const md = conversationMarkdown(conversation, messages);
 
-    expect(md).toContain(`${userText}\n\n## Nanobrowser · 2026-10-07 09:00\n\n${assistantText}\n`);
+    expect(md).toContain(`${userText}\n\n## Super Nanobrowser · 2026-10-07 09:00\n\n${assistantText}\n`);
   });
 });
 

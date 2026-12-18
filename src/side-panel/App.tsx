@@ -444,7 +444,8 @@ export function App() {
           className="ml-1 flex shrink-0 rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent">
           <LogoMark size={20} />
         </a>
-        {/* The title is for screen readers only; the header shows the mark and three buttons. */}
+        <span className="nb-wordmark ml-1 min-w-0 truncate text-[15px]">Super Nanobrowser</span>
+        {/* The title is for screen readers only; the header shows the brand and the buttons. */}
         <h1 className="sr-only">{conversation?.title || t('panel.newChat')}</h1>
         <span className="flex-1" />
         <IconButton label={t('panel.newChat')} onClick={() => newChat(confirmNewChat)}>
@@ -506,9 +507,20 @@ export function App() {
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-            {state.loaded ? <LogoMark size={40} /> : null}
             {state.loaded ? (
-              <p className="max-w-xs text-[24px] font-normal leading-tight text-nb-fg">{t('panel.empty')}</p>
+              <div className="nb-hero-glow mb-1 flex size-16 items-center justify-center rounded-2xl bg-nb-bg/85 ring-1 ring-nb-accent/15 backdrop-blur">
+                <LogoMark size={40} className="rounded-lg" />
+              </div>
+            ) : null}
+            {state.loaded ? (
+              <>
+                <p className="max-w-xs text-balance text-[24px] font-normal leading-tight text-nb-fg">
+                  {t('panel.empty')}
+                </p>
+                <p className="max-w-[17rem] text-balance text-[13px] leading-relaxed text-nb-muted">
+                  {t('panel.tagline')}
+                </p>
+              </>
             ) : (
               <p className="text-sm text-nb-muted">{t('panel.loading')}</p>
             )}
@@ -523,7 +535,7 @@ export function App() {
                     type="button"
                     title={s.title}
                     disabled={!model}
-                    className="max-w-full truncate rounded-full border border-nb-border/60 bg-nb-bg px-4 py-2 text-[15px] text-nb-fg shadow-sm transition-colors hover:bg-nb-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:opacity-40"
+                    className="max-w-full truncate rounded-full border border-nb-border/70 bg-nb-bg/90 px-4 py-2 text-[15px] text-nb-fg shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:border-nb-accent/40 hover:bg-nb-bg hover:shadow-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent disabled:opacity-40"
                     onClick={s.run}>
                     {s.label}
                   </button>

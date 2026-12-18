@@ -40,7 +40,7 @@ function render(detail: ApprovalDetail | undefined): void {
     el(
       'p',
       { fontSize: '13px', color: '#57606a', margin: '0 0 12px' },
-      'An external MCP client connected to Nanobrowser asks for this.',
+      'An external MCP client connected to Super Nanobrowser asks for this.',
     ),
   );
   const list = el('div', {

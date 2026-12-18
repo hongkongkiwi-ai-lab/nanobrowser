@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { defineConfig } from 'wxt';
 import react from '@vitejs/plugin-react-swc';
@@ -35,6 +35,112 @@ function forkRepo(): string {
     }
   }
   return /^[^/]+\/[^/]+$/.test(slug) && slug.toLowerCase() !== 'nanobrowser/nanobrowser' ? slug : '';
+}
+
+
+const INLINE_TAGS = new Set([
+  'a', 'abbr', 'b', 'bdi', 'bdo', 'br', 'button', 'cite', 'code', 'data', 'del', 'dfn', 'em', 'i', 'img', 'input',
+  'ins', 'kbd', 'label', 'mark', 'q', 'rp', 'rt', 'ruby', 's', 'samp', 'select', 'small', 'span', 'strong', 'sub',
+  'sup', 'time', 'u', 'var', 'wbr',
+]);
+const RAW_TAGS = new Set(['script', 'style', 'pre', 'textarea']);
+
+type HtmlToken =
+  | { kind: 'tag'; tag: string; closing: boolean; text: string }
+  | { kind: 'raw'; text: string }
+  | { kind: 'text'; text: string };
+
+/** Splits HTML into tags and text. Raw elements (script, style, pre, textarea) stay whole. */
+function htmlTokens(html: string): HtmlToken[] {
+  const tokens: HtmlToken[] = [];
+  let i = 0;
+  while (i < html.length) {
+    if (html.startsWith('<!--', i)) {
+      const end = html.indexOf('-->', i + 4);
+      i = end < 0 ? html.length : end + 3;
+      continue;
+    }
+    if (html[i] !== '<') {
+      const next = html.indexOf('<', i);
+      tokens.push({ kind: 'text', text: html.slice(i, next < 0 ? html.length : next) });
+      i = next < 0 ? html.length : next;
+      continue;
+    }
+    let end = i + 1;
+    let quote = '';
+    while (end < html.length) {
+      const ch = html[end];
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === '>') break;
+      end++;
+    }
+    const text = html.slice(i, Math.min(end + 1, html.length));
+    const tag = /^<\/?\s*([a-zA-Z0-9-]+)/.exec(text)?.[1]?.toLowerCase() ?? '';
+    const closing = /^<\s*\//.test(text);
+    if (RAW_TAGS.has(tag)) {
+      const closeRe = new RegExp(`</${tag}\\s*>`, 'i');
+      const rest = html.slice(end + 1);
+      if (closing) {
+        tokens.push({ kind: 'tag', tag, closing: true, text });
+        i = end + 1;
+      } else {
+        const m = closeRe.exec(rest);
+        const until = m ? rest.indexOf(m[0]) + m[0].length : rest.length;
+        tokens.push({ kind: 'raw', text: text + rest.slice(0, until) });
+        i = end + 1 + until;
+      }
+      if (end + 1 >= html.length) break;
+      continue;
+    }
+    tokens.push({ kind: 'tag', tag, closing, text });
+    i = end + 1;
+  }
+  return tokens;
+}
+
+/** Removes comments and whitespace between tags that does not change how the page reads. */
+export function minifyHtml(html: string): string {
+  const tokens = htmlTokens(html);
+  let out = '';
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.kind !== 'text') {
+      out += t.text;
+      continue;
+    }
+    if (!/^\s+$/.test(t.text)) {
+      out += t.text;
+      continue;
+    }
+    const prev = tokens[i - 1];
+    const next = tokens[i + 1];
+    if (!prev || !next) continue;
+    if (prev.kind === 'tag' && next.kind === 'tag' && !INLINE_TAGS.has(prev.tag) && !INLINE_TAGS.has(next.tag)) continue;
+    out += ' ';
+  }
+  return out.trim();
+}
+
+/** Minifies the HTML files WXT writes (entrypoint pages). Returns the bytes saved. */
+async function minifyHtmlDir(dir: string): Promise<number> {
+  let saved = 0;
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = resolve(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules') continue;
+      saved += await minifyHtmlDir(path);
+    } else if (entry.name.endsWith('.html')) {
+      const before = await readFile(path, 'utf8');
+      const after = minifyHtml(before);
+      if (after.length !== before.length) {
+        await writeFile(path, after);
+        saved += before.length - after.length;
+      }
+    }
+  }
+  return saved;
 }
 
 export default defineConfig({
@@ -93,6 +199,11 @@ export default defineConfig({
       // WXT 0.21.4 still installs Unimport's Vite plugin with imports: false; clear its presets.
       wxt.config.imports.presets = [];
       wxt.config.imports.imports = [];
+    },
+    'build:done': async wxt => {
+      if (wxt.config.mode !== 'production') return;
+      const saved = await minifyHtmlDir(wxt.config.outDir);
+      if (saved > 0) wxt.logger.info(`Minified HTML (-${saved} bytes)`);
     },
     'build:manifestGenerated': (wxt, manifest) => {
       if (manifest.background) (manifest.background as { type?: string }).type = 'module';

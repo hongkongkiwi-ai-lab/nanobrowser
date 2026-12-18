@@ -15,7 +15,7 @@ export function SettingsCard({
   className?: string;
 }) {
   return (
-    <section className="rounded-xl border border-nb-border bg-nb-bg p-5 sm:px-8 sm:py-7">
+    <section className="rounded-2xl border border-nb-border/90 bg-nb-bg p-5 shadow-soft sm:px-8 sm:py-7">
       {title ? (
         <div className={`flex flex-col gap-1.5 ${children ? 'mb-6' : ''}`}>
           <h3 className="text-xl font-semibold">{title}</h3>

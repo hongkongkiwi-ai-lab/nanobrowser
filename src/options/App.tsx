@@ -91,7 +91,7 @@ export function App() {
                 <button
                   type="button"
                   aria-current={s.id === section ? 'page' : undefined}
-                  className={`rounded-lg px-3 py-2.5 text-left text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent ${s.id === section ? 'bg-nb-surface text-nb-fg' : 'text-nb-fg/80 hover:bg-nb-surface/60 hover:text-nb-fg'}`}
+                  className={`rounded-xl px-3 py-2.5 text-left text-[15px] transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-nb-accent ${s.id === section ? 'bg-nb-surface font-medium text-nb-fg shadow-sm ring-1 ring-nb-accent/15' : 'text-nb-fg/80 hover:bg-nb-surface/60 hover:text-nb-fg'}`}
                   onClick={() => go(s.id)}>
                   {t(s.label)}
                 </button>

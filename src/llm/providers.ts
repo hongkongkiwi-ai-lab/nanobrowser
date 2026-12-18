@@ -1,4 +1,4 @@
-// Provider factories, ported from the current Nanobrowser's src/background/llm/providers.ts and reduced to the
+// Provider factories, ported from the current Super Nanobrowser's src/background/llm/providers.ts and reduced to the
 // providers of the first release. The loop runs tools itself, so a model handle is only a model, its call settings and
 // its provider options.
 import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
@@ -326,7 +326,7 @@ export function createModel(spec: ModelSpec, options: CreateModelOptions = {}): 
             }
         : (accounting?.fetch ?? base);
       const headers = {
-        ...(kind === 'openrouter' ? { 'HTTP-Referer': 'https://nanobrowser.ai', 'X-Title': 'Nanobrowser' } : {}),
+        ...(kind === 'openrouter' ? { 'HTTP-Referer': 'https://nanobrowser.ai', 'X-Title': 'Super Nanobrowser' } : {}),
         ...(spec.headers ?? {}),
       };
       const openai = createOpenAI({

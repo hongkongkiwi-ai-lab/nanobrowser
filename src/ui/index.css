@@ -65,6 +65,28 @@ h3 {
   @apply bg-nb-sky/30;
 }
 
+/* The gradient wordmark used in the panel header, the logo and the settings page. */
+.nb-wordmark {
+  @apply font-semibold tracking-tight;
+  background: linear-gradient(100deg, rgb(var(--nb-accent)) 0%, rgb(var(--nb-sky)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.dark .nb-wordmark {
+  background: linear-gradient(100deg, #7cc8ff 0%, #b6ebff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Soft halo behind the brand mark on the panel's start page. */
+.nb-hero-glow {
+  box-shadow:
+    0 0 0 1px rgb(var(--nb-sky) / 0.12),
+    0 14px 36px -14px rgb(var(--nb-accent) / 0.5);
+}
+
 /* The brand's wave behind the welcome and microphone pages; a navy field in dark. */
 .nb-wave {
   background:
@@ -80,6 +102,7 @@ h3 {
    the quick start and the composer; a blue glow at the bottom of the navy field in dark. */
 .nb-start {
   background:
+    radial-gradient(110% 55% at 50% 0%, rgb(25 194 255 / 0.14), transparent 65%),
     linear-gradient(to bottom, #f6fcff 35%, rgb(246 252 255 / 0) 75%),
     url('/brand/panel-wave.png') center bottom / 100% 65% no-repeat,
     #f6fcff;
@@ -88,8 +111,13 @@ h3 {
   background: radial-gradient(120% 45% at 30% 100%, rgb(0 115 220 / 0.25), transparent 70%), rgb(var(--nb-canvas));
 }
 
-/* The settings page's field: the plain canvas in light, as under the panel's conversation, so the forms read calmly
-   and the page matches the panel; a navy gradient in dark. */
+/* The settings page's field: a pale sky glow over the canvas in light, so the forms read calmly and the page matches
+   the panel; a navy gradient in dark. */
+.nb-field {
+  background:
+    radial-gradient(900px 320px at 50% -120px, rgb(25 194 255 / 0.12), transparent 70%),
+    rgb(var(--nb-canvas));
+}
 .dark .nb-field {
   background: linear-gradient(140deg, #0b1730 0%, #0c1626 40%, #0a1220 70%, #0f1c34 100%) fixed;
 }

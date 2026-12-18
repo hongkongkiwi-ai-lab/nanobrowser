@@ -234,15 +234,14 @@ export function LogoMark({ size = 20, className = '' }: { size?: number; classNa
   return <img src="/icon-128.png" alt="" width={size} height={size} className={`shrink-0 ${className}`} />;
 }
 
-/** The brand's horizontal logo: the mark and "Nanobrowser". */
+/** The Super Nanobrowser logo: the mark and the gradient wordmark. */
 export function Logo({ height = 28, className = '' }: { height?: number; className?: string }) {
   return (
-    <img
-      src="/brand/logo-horizontal.png"
-      alt="Nanobrowser"
-      height={height}
-      style={{ height, width: 'auto' }}
-      className={className}
-    />
+    <span className={`inline-flex items-center gap-2 ${className}`} role="img" aria-label="Super Nanobrowser">
+      <LogoMark size={height} />
+      <span className="nb-wordmark" style={{ fontSize: Math.round(height * 0.62) }}>
+        Super Nanobrowser
+      </span>
+    </span>
   );
 }
