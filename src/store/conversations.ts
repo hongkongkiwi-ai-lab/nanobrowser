@@ -161,8 +161,24 @@ export async function forkConversation(conversationId: string, entryId: string):
   if (!source) return undefined;
   const path = branchFrom(await getEntries(conversationId), entryId);
   if (!path.length) return undefined;
-  const title = source.title ? `${source.title} (branch)`.slice(0, TITLE_LENGTH) : '';
+  const suffix = ' (branch)';
+  const title = source.title ? `${source.title.slice(0, TITLE_LENGTH - suffix.length).trimEnd()}${suffix}` : '';
   const copy = await createConversation({ mode: source.mode, title });
+  // Files attached to the copied messages belong to the branch too, so the branch keeps them when the original goes.
+  const referenced = new Set<string>();
+  for (const entry of path) {
+    if (entry.type !== 'message') continue;
+    for (const part of entry.message.parts) if (part.type === 'attachment') referenced.add(part.id);
+  }
+  const copiedBlobs = new Map<string, string>();
+  if (referenced.size) {
+    for (const blob of await listBlobs(conversationId)) {
+      if (!referenced.has(blob.id)) continue;
+      const id = newId();
+      copiedBlobs.set(blob.id, id);
+      await putBlob({ ...blob, id, conversationId: copy.id, createdAt: now() });
+    }
+  }
   for (const entry of path) {
     // Every entry gets a new id, parent and time in the copy; the rest of its body is kept as it was.
     const body: Record<string, unknown> = { ...entry };
@@ -170,9 +186,17 @@ export async function forkConversation(conversationId: string, entryId: string):
     delete body.parentId;
     delete body.conversationId;
     delete body.at;
+    if (entry.type === 'message' && copiedBlobs.size) {
+      body.message = {
+        ...entry.message,
+        parts: entry.message.parts.map(part =>
+          part.type === 'attachment' && copiedBlobs.has(part.id) ? { ...part, id: copiedBlobs.get(part.id)! } : part,
+        ),
+      };
+    }
     await appendEntry(copy.id, body as unknown as EntryBody);
   }
-  return (await getConversation(copy.id)) ?? copy;
+  return copy;
 }
 
 export async function setLeaf(conversationId: string, leafId: string | null): Promise<void> {

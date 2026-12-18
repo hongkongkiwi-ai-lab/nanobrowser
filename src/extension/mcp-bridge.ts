@@ -138,6 +138,29 @@ const bridgePrompt: UserPrompt = {
   },
 };
 
+/** Adds the tab a call names (or the active tab at the first call) to the bridge session. */
+async function shareTabForCall(s: Session, params: unknown): Promise<void> {
+  const args = (params ?? {}) as { arguments?: unknown };
+  const raw = args.arguments;
+  const given = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const tabId = typeof given.tabId === 'number' ? given.tabId : undefined;
+  if (tabId !== undefined) {
+    if (!s.hasTab(tabId)) await s.share(tabId).catch(() => undefined);
+    return;
+  }
+  if (s.activeTabId === null) {
+    const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+    if (active?.id !== undefined) await s.share(active.id).catch(() => undefined);
+  }
+}
+
+async function closeBridgeSession(): Promise<void> {
+  const old = session;
+  session = null;
+  if (!old) return;
+  await (await controllerReady).closeSession(old).catch(() => undefined);
+}
+
 async function runRequest(method: string, params: unknown): Promise<unknown> {
   if (method === 'ping') return { pong: true };
   const s = await bridgeSession();
@@ -161,6 +184,7 @@ async function runRequest(method: string, params: unknown): Promise<unknown> {
       p.arguments && typeof p.arguments === 'object' && !Array.isArray(p.arguments)
         ? (p.arguments as Record<string, unknown>)
         : {};
+    await shareTabForCall(s, params);
     return await s.call(name, args, { signal: AbortSignal.timeout(CALL_TIMEOUT_MS) });
   }
   throw new Error(`Unknown method ${method}`);
@@ -266,6 +290,7 @@ async function reconcile(): Promise<void> {
   wanted = next;
   if (!wanted.enabled || !wanted.token) {
     closeSocket();
+    await closeBridgeSession();
     await chrome.alarms.clear(ALARM).catch(() => false);
     return;
   }
@@ -288,7 +313,10 @@ export function startMcpBridge(): void {
   chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name === ALARM) void reconcile();
   });
-  addPromptRoute({ owns: tabId => !!session && session.hasTab(tabId), prompt: bridgePrompt });
+  addPromptRoute({
+    owns: tabId => wanted.enabled && !!wanted.token && !!session && session.hasTab(tabId),
+    prompt: bridgePrompt,
+  });
   settingsStorage.subscribe(() => void reconcile());
   keysStorage.subscribe(() => void reconcile());
   void reconcile();

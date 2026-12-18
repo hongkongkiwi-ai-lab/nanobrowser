@@ -85,6 +85,7 @@ function onExtensionText(conn, text) {
     log('extension connected.');
     return;
   }
+  if (!conn.authed) return;
   if (msg?.type === 'ping') {
     sendText(conn.socket, { type: 'pong' });
     return;
@@ -171,6 +172,11 @@ server.on('upgrade', (req, socket) => {
     if (extension === conn) {
       extension = null;
       log('extension disconnected.');
+      // Calls waiting on the extension cannot finish; fail them now instead of waiting for the timeout.
+      for (const [id, waiting] of pending) {
+        pending.delete(id);
+        waiting.reject(new Error('The Nanobrowser extension disconnected.'));
+      }
     }
   });
   socket.on('error', () => socket.destroy());

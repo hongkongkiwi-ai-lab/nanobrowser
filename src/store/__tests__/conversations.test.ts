@@ -8,9 +8,11 @@ import {
   createConversation,
   deleteConversation,
   forkConversation,
+  getBlob,
   getConversation,
   getEntries,
   getRun,
+  listBlobs,
   listConversations,
   listRuns,
   putBlob,
@@ -150,6 +152,50 @@ describe('forkConversation', () => {
     // Forking at an entry that is not in this chat copies nothing.
     expect(await forkConversation(c.id, 'missing')).toBeUndefined();
     expect(await forkConversation('missing', b.id)).toBeUndefined();
+  });
+
+  it('copies the files attached to the branch and keeps its title suffix when the title is long', async () => {
+    const c = await createConversation({ mode: 'auto', title: 'x'.repeat(60) });
+    await putBlob({
+      id: 'b1',
+      conversationId: c.id,
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      size: 4,
+      data: new Blob(['note']),
+      createdAt: '',
+    });
+    await putBlob({
+      id: 'b2',
+      conversationId: c.id,
+      name: 'unused.txt',
+      mimeType: 'text/plain',
+      size: 1,
+      data: new Blob(['x']),
+      createdAt: '',
+    });
+    const msg = await appendEntry(c.id, {
+      type: 'message',
+      message: {
+        role: 'user',
+        parts: [{ type: 'attachment', id: 'b1', name: 'notes.txt', mimeType: 'text/plain', size: 4 }],
+      },
+    });
+    const forked = await forkConversation(c.id, msg.id);
+    expect(forked).toBeDefined();
+    expect(forked!.title).toHaveLength(60);
+    expect(forked!.title.endsWith(' (branch)')).toBe(true);
+    const root = (await getEntries(forked!.id))[0];
+    const part = root.type === 'message' ? root.message.parts[0] : undefined;
+    expect(part?.type).toBe('attachment');
+    const newId = part?.type === 'attachment' ? part.id : '';
+    expect(newId).not.toBe('b1');
+    const copied = await getBlob(newId);
+    expect(copied).toMatchObject({ conversationId: forked!.id, name: 'notes.txt', size: 4 });
+    // The original file stays with the original chat; an unreferenced file is not copied.
+    expect(await getBlob('b1')).toMatchObject({ conversationId: c.id });
+    const list = (await listBlobs(forked!.id)).map(b => b.name);
+    expect(list).toEqual(['notes.txt']);
   });
 });
 

@@ -75,7 +75,7 @@ import { callMcpTool, listMcpTools } from './mcp-client';
 import { speakFinalAnswer, stopSpeaking } from './speech';
 import { registeredAgentTools } from './agent-tools';
 import './tools-login';
-import { loginFor, readVault, vaultHost } from '@src/store/vault';
+import { deleteVault, loginFor, readVault, vaultHost } from '@src/store/vault';
 import type { VaultEntry } from '@src/store/vault';
 import type { McpToolInfo } from './mcp-client';
 import { routinesStorage } from '@src/store/routines';
@@ -877,9 +877,11 @@ export class RunManager {
       await clearShortcuts();
       await clearPlaybooks();
       await memoryStorage.set([]);
+      await mcpServersStorage.set([]);
       await routinesStorage.set([]);
       await personasStorage.set({ activeId: null, items: [] });
       await historyStorage.set([]);
+      await deleteVault();
       // The old conversations go first: with them still there and the upgrade record gone, a worker start in between
       // would run the move again.
       await deleteOldChats();
@@ -1732,6 +1734,7 @@ export class RunManager {
    * awaits, so a choice made while the run starts applies to the next run.
    */
   #launch(conversationId: string, restore?: RunRecord, pair?: LivePair): void {
+    void stopSpeaking();
     const starting = pair ? Promise.resolve(pair) : livePair(conversationId);
     starting.catch(() => undefined);
     const controller = new AbortController();

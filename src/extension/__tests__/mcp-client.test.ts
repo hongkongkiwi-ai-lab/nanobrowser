@@ -61,6 +61,24 @@ describe('MCP client', () => {
     expect((fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit])[1].method).toBe('DELETE');
   });
 
+  it('caps the number of tools taken from a server', async () => {
+    let listCalls = 0;
+    const fetchMock = rpcFetch({
+      initialize: () => ({}),
+      'tools/list': () => {
+        listCalls++;
+        return {
+          tools: Array.from({ length: 60 }, (_, i) => ({ name: `tool_${listCalls}_${i}` })),
+          nextCursor: 'more',
+        };
+      },
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const tools = await listMcpTools(server, undefined);
+    expect(tools).toHaveLength(100);
+    expect(listCalls).toBe(2);
+  });
+
   it('reads an SSE reply and turns text and images into a result', async () => {
     const fetchMock = rpcFetch(
       {

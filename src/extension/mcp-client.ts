@@ -5,6 +5,7 @@ import type { McpServerConfig } from '@src/store/mcp';
 const PROTOCOL_VERSION = '2025-06-18';
 const LIST_TIMEOUT_MS = 8_000;
 const CALL_TIMEOUT_MS = 60_000;
+const MAX_TOOLS = 100;
 
 export interface McpToolInfo {
   name: string;
@@ -191,6 +192,7 @@ export async function listMcpTools(
         nextCursor?: unknown;
       };
       for (const raw of Array.isArray(result?.tools) ? result.tools : []) {
+        if (tools.length >= MAX_TOOLS) break;
         const t = raw as Partial<McpToolInfo>;
         if (typeof t?.name !== 'string' || !t.name) continue;
         tools.push({
@@ -200,6 +202,7 @@ export async function listMcpTools(
           ...(t.annotations && typeof t.annotations === 'object' ? { annotations: t.annotations } : {}),
         });
       }
+      if (tools.length >= MAX_TOOLS) break;
       if (typeof result?.nextCursor !== 'string' || !result.nextCursor) break;
       cursor = result.nextCursor;
     }
