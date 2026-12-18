@@ -14,6 +14,7 @@ import { useStorage } from '@src/ui/hooks';
 import { setLanguage, t, useLanguage } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { applyTheme } from '@src/ui/theme';
+import { openPanel } from '@src/ui/surface';
 import { KeyInput, KeyLink, KINDS, ListedCount, OriginFix } from './ProvidersSection';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 import { BrowserFeaturesRow } from './BrowserFeaturesCard';
@@ -22,7 +23,6 @@ import { EdgeExtensionsIcon, ExtensionsIcon, Logo, PinIcon, SlantedPinIcon } fro
 
 const STEPS: MessageKey[] = ['welcome.step.welcome', 'welcome.step.model', 'tips.title'];
 const NO_PROVIDERS: ProviderConfig[] = [];
-const PANEL_PATH = 'sidepanel.html';
 
 export function Welcome() {
   useLanguage();
@@ -41,10 +41,7 @@ export function Welcome() {
   const finish = () => {
     // The panel opens on this tab inside the click: sidePanel.open needs the user's gesture.
     const id = tabId.current;
-    if (id !== undefined) {
-      void chrome.sidePanel.setOptions({ tabId: id, path: PANEL_PATH, enabled: true });
-      chrome.sidePanel.open({ tabId: id }).catch(() => undefined);
-    }
+    if (id !== undefined) openPanel(id);
     void settingsStorage.set(s => ({ ...s, onboarded: true }));
   };
 

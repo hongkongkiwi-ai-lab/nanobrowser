@@ -4,7 +4,7 @@
 import { siteOf } from '@src/browser-control';
 import type { RunStatus } from '@src/store/types';
 import type { ScopeTab } from '@src/ui/protocol';
-import { PANEL_PATH } from './panel';
+import { disablePanel, enablePanel } from '@src/ui/surface';
 
 const KEY = 'nb.scope';
 
@@ -39,11 +39,16 @@ function cleanState(raw: unknown): ScopeState {
   return { tabs, groups };
 }
 
+// storage.session exists in Chrome, Edge, Firefox and Safari 16.4+; local storage is the fallback.
+function sessionArea() {
+  return chrome.storage.session ?? chrome.storage.local;
+}
+
 async function load(): Promise<ScopeState> {
   if (cache) return cache;
   let stored: unknown;
   try {
-    stored = (await chrome.storage.session.get(KEY))[KEY];
+    stored = (await sessionArea().get(KEY))[KEY];
   } catch {
     // A transient storage error must not stop tabs from binding; it starts empty and rewrites on the next change.
     stored = undefined;
@@ -53,7 +58,7 @@ async function load(): Promise<ScopeState> {
 }
 
 async function save(): Promise<void> {
-  if (cache) await chrome.storage.session.set({ [KEY]: cache });
+  if (cache) await sessionArea().set({ [KEY]: cache });
 }
 
 // Never red: a red group reads as an error.
@@ -175,7 +180,7 @@ export class TabScope {
     await save();
     await this.#group(conversationId, tab);
     // The panel follows the group: the conversation's panel is enabled on every tab in it.
-    await chrome.sidePanel.setOptions({ tabId, path: PANEL_PATH, enabled: true }).catch(() => undefined);
+    enablePanel(tabId);
     this.hooks.changed(conversationId, [tabId], []);
     return { ok: true };
   }
@@ -192,10 +197,10 @@ export class TabScope {
     await save();
     if (options.ungroup !== false) {
       this.#grouping.add(tabId);
-      await chrome.tabs.ungroup(tabId).catch(() => undefined);
+      if (typeof chrome.tabs.ungroup === 'function') await chrome.tabs.ungroup(tabId).catch(() => undefined);
       this.#grouping.delete(tabId);
     }
-    if (!options.keepPanel) await chrome.sidePanel.setOptions({ tabId, enabled: false }).catch(() => undefined);
+    if (!options.keepPanel) disablePanel(tabId);
     await chrome.action.setBadgeText({ tabId, text: '' }).catch(() => undefined);
     this.hooks.changed(conversationId, [], [tabId]);
   }
@@ -278,6 +283,8 @@ export class TabScope {
   }
 
   async #group(conversationId: string, tab: chrome.tabs.Tab): Promise<void> {
+    // Firefox and Safari have no tab groups API. Tabs still bind to their conversation; they just stay ungrouped.
+    if (typeof chrome.tabs.group !== 'function') return;
     const state = await load();
     const group = state.groups[conversationId];
     this.#grouping.add(tab.id!);
@@ -318,7 +325,8 @@ export class TabScope {
     if (joined && owner !== joined) {
       const result = await this.add(joined, tabId, 'user', { move: true });
       // A tab on a blocked site is kept out of the group.
-      if (!result.ok && result.reason === 'blocked') await chrome.tabs.ungroup(tabId).catch(() => undefined);
+      if (!result.ok && result.reason === 'blocked' && typeof chrome.tabs.ungroup === 'function')
+        await chrome.tabs.ungroup(tabId).catch(() => undefined);
     }
   }
 

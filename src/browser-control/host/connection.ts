@@ -30,7 +30,7 @@ const connections = new Map<number, ChromeTabConnection>();
 let listening = false;
 
 function listen() {
-  if (listening) return;
+  if (listening || typeof chrome.debugger?.onEvent?.addListener !== 'function') return;
   listening = true;
   chrome.debugger.onEvent.addListener((source, method, params) => {
     if (source.tabId === undefined) return;
@@ -83,6 +83,13 @@ export class ChromeTabConnection implements TabAttachment {
   }
 
   static async open(tabId: number): Promise<ChromeTabConnection> {
+    // Firefox and Safari have no chrome.debugger CDP API. The extension still runs there; page control does not.
+    if (typeof chrome.debugger?.attach !== 'function') {
+      throw new LayerError(
+        'PAGE_NOT_SUPPORTED',
+        'Page control needs Chrome or Edge: this browser does not have the chrome.debugger API.',
+      );
+    }
     listen();
     const existing = connections.get(tabId);
     if (existing && !existing.detached) return existing;

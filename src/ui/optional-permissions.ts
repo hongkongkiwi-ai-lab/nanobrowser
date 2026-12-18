@@ -9,11 +9,27 @@ export type { OptionalPermission };
 
 export type GrantedPermissions = Record<OptionalPermission, boolean>;
 
+/** The optional permissions this browser can actually grant: no tab groups on Firefox or Safari. */
+export function supportedOptionalPermissions(): OptionalPermission[] {
+  const api = globalThis.chrome as Partial<typeof chrome> | undefined;
+  return OPTIONAL_PERMISSIONS.filter(p => {
+    if (p === 'tabGroups') return !!api?.tabGroups;
+    if (p === 'notifications') return !!api?.notifications;
+    if (p === 'downloads' || p === 'downloads.open') return !!api?.downloads;
+    return true;
+  });
+}
+
 /** Which of the four are allowed now. */
 export async function grantedPermissions(): Promise<GrantedPermissions> {
   const entries = await Promise.all(
     OPTIONAL_PERMISSIONS.map(
-      async p => [p, await chrome.permissions.contains({ permissions: [p] }).catch(() => false)] as const,
+      async p =>
+        [
+          p,
+          supportedOptionalPermissions().includes(p) &&
+            (await chrome.permissions.contains({ permissions: [p] }).catch(() => false)),
+        ] as const,
     ),
   );
   return Object.fromEntries(entries) as GrantedPermissions;
@@ -40,9 +56,9 @@ export function useGrantedPermissions(): GrantedPermissions | null {
   return granted;
 }
 
-/** True when every one of the four is allowed. */
+/** True when every permission this browser supports is allowed. */
 export function allGranted(granted: GrantedPermissions | null): boolean {
-  return !!granted && OPTIONAL_PERMISSIONS.every(p => granted[p]);
+  return !!granted && supportedOptionalPermissions().every(p => granted[p]);
 }
 
 /**
@@ -53,8 +69,11 @@ export function allGranted(granted: GrantedPermissions | null): boolean {
 export function requestOptionalPermissions(
   permissions: readonly OptionalPermission[] = OPTIONAL_PERMISSIONS,
 ): Promise<boolean> {
+  const supported = supportedOptionalPermissions();
+  const asked = permissions.filter(p => supported.includes(p));
+  if (!asked.length) return Promise.resolve(false);
   try {
-    return chrome.permissions.request({ permissions: [...permissions] }).catch(() => false);
+    return chrome.permissions.request({ permissions: [...asked] }).catch(() => false);
   } catch {
     return Promise.resolve(false);
   }

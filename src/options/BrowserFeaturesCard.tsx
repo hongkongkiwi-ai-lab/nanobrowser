@@ -5,19 +5,46 @@ import { Button } from '@src/ui/components';
 import { t } from '@src/ui/i18n';
 import type { MessageKey } from '@src/ui/i18n';
 import { CheckIcon } from '@src/ui/icons';
-import { allGranted, requestOptionalPermissions, useGrantedPermissions } from '@src/ui/optional-permissions';
-import type { GrantedPermissions } from '@src/ui/optional-permissions';
+import {
+  allGranted,
+  requestOptionalPermissions,
+  supportedOptionalPermissions,
+  useGrantedPermissions,
+} from '@src/ui/optional-permissions';
+import type { GrantedPermissions, OptionalPermission } from '@src/ui/optional-permissions';
 import { SettingsCard, SettingsRow } from './SettingsCard';
 
-const FEATURES: Array<{ label: MessageKey; hint: MessageKey; allowed: (g: GrantedPermissions) => boolean }> = [
-  { label: 'perm.features.tabGroups', hint: 'perm.features.tabGroupsHint', allowed: g => g.tabGroups },
-  { label: 'perm.features.notifications', hint: 'perm.features.notificationsHint', allowed: g => g.notifications },
+const FEATURES: Array<{
+  label: MessageKey;
+  hint: MessageKey;
+  needs: OptionalPermission[];
+  allowed: (g: GrantedPermissions) => boolean;
+}> = [
+  {
+    label: 'perm.features.tabGroups',
+    hint: 'perm.features.tabGroupsHint',
+    needs: ['tabGroups'],
+    allowed: g => g.tabGroups,
+  },
+  {
+    label: 'perm.features.notifications',
+    hint: 'perm.features.notificationsHint',
+    needs: ['notifications'],
+    allowed: g => g.notifications,
+  },
   {
     label: 'perm.features.files',
     hint: 'perm.features.filesHint',
+    needs: ['downloads', 'downloads.open'],
     allowed: g => g.downloads && g['downloads.open'],
   },
 ];
+
+/** The features this browser can grant (no tab groups on Firefox or Safari). */
+function features(): typeof FEATURES {
+  const supported = supportedOptionalPermissions();
+  return FEATURES.filter(f => f.needs.every(p => supported.includes(p)));
+}
 
 function Mark({ allowed }: { allowed: boolean }) {
   return allowed ? (
@@ -51,7 +78,7 @@ export function BrowserFeaturesCard() {
       title={t('perm.features.title')}
       description={t('perm.features.cardHint')}
       className="flex flex-col gap-5">
-      {FEATURES.map(f => (
+      {features().map(f => (
         <SettingsRow
           key={f.label}
           label={t(f.label)}

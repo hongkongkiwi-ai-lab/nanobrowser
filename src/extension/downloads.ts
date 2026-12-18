@@ -1,13 +1,19 @@
 // Saving a file the agent made: the offscreen document makes a blob URL, the worker downloads it with chrome.downloads,
 // follows the download to its end, then has the URL revoked (at the latest after 10 minutes) and closes the offscreen
-// document when it holds none.
+// document when it holds none. Firefox has no offscreen API (its background page can make blob URLs itself), and
+// Safari falls back to the same direct path when it has no offscreen document.
 const OFFSCREEN = 'offscreen.html';
+
+function hasOffscreen(): boolean {
+  return typeof chrome.offscreen?.createDocument === 'function';
+}
 const held = new Set<string>();
 /** The name asked for each blob URL being saved. */
 const naming = new Map<string, string>();
 
 /** Opens the offscreen document if it is not open; it makes blob URLs and plays spoken answers. */
 export async function ensureOffscreen(): Promise<void> {
+  if (!hasOffscreen()) return;
   const url = chrome.runtime.getURL(OFFSCREEN);
   const contexts = await chrome.runtime.getContexts({
     contextTypes: [chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],
@@ -23,14 +29,28 @@ export async function ensureOffscreen(): Promise<void> {
 
 async function revoke(url: string): Promise<void> {
   if (!held.delete(url)) return;
+  if (!hasOffscreen()) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // A worker with no URL support has no blob URL to revoke.
+    }
+    return;
+  }
   const answer = (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'revoke', url }).catch(() => null)) as {
     held?: number;
   } | null;
   if (!held.size && (answer?.held ?? 0) === 0) await chrome.offscreen.closeDocument().catch(() => undefined);
 }
 
-/** A blob URL for the content, made in the offscreen document. */
+/** A blob URL for the content, made in the offscreen document, or here when there is none. */
 export async function blobUrl(content: string, mimeType: string): Promise<string> {
+  if (!hasOffscreen()) {
+    const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+    held.add(url);
+    setTimeout(() => void revoke(url), 10 * 60_000);
+    return url;
+  }
   await ensureOffscreen();
   const answer = (await chrome.runtime.sendMessage({ target: 'offscreen', type: 'blob-url', content, mimeType })) as {
     url: string;
@@ -116,8 +136,10 @@ export async function saveText(
   saveAs = false,
 ): Promise<SavedFile> {
   const url = await blobUrl(file.content, file.mimeType);
+  // Chrome-only: Firefox and Safari use the filename given to downloads.download without it.
+  const canName = typeof chrome.downloads.onDeterminingFilename?.addListener === 'function';
   naming.set(url, file.filename);
-  chrome.downloads.onDeterminingFilename.addListener(suggestName);
+  if (canName) chrome.downloads.onDeterminingFilename.addListener(suggestName);
   try {
     const downloadId = await chrome.downloads.download({
       url,
@@ -130,7 +152,8 @@ export async function saveText(
     const name = item?.filename ? item.filename.split(/[/\\]/).pop()! : file.filename;
     return { downloadId, name, ...end };
   } finally {
-    stopNaming(url);
+    if (canName) stopNaming(url);
+    else naming.delete(url);
     await revoke(url);
   }
 }

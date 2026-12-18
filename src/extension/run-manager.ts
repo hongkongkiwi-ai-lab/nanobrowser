@@ -165,7 +165,7 @@ export class RunManager {
     // The layer's prompts for tabs a conversation's session holds come to the broker.
     addPromptRoute({ owns: tabId => this.#conversationOfSessionTab(tabId) !== null, prompt: this.broker.userPrompt() });
     // Cancel on Chrome's debugger bar is Stop.
-    chrome.debugger.onDetach.addListener((source, reason) => {
+    chrome.debugger?.onDetach.addListener((source, reason) => {
       if (reason !== 'canceled_by_user' || source.tabId === undefined) return;
       const conversationId = this.#conversationOfSessionTab(source.tabId);
       if (conversationId) this.#stop(conversationId);

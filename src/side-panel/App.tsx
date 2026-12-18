@@ -9,6 +9,7 @@ import { parseLocalCommand } from './commands';
 import { makePair } from '@src/llm/profiles';
 import type { ReasoningEffort } from '@src/llm/catalogue';
 import { useStorage } from '@src/ui/hooks';
+import { openPanel } from '@src/ui/surface';
 import { setLanguage, t, useLanguage } from '@src/ui/i18n';
 import { applyTheme } from '@src/ui/theme';
 import { PanelClient, panelTabId } from './client';
@@ -58,7 +59,7 @@ const STARTERS = [
  * called before any await; the conversation's panel is already enabled on its tabs.
  */
 function showTab(tabId: number): void {
-  chrome.sidePanel.open({ tabId }).catch(() => undefined);
+  openPanel(tabId);
   void chrome.tabs
     .update(tabId, { active: true })
     .then(tab => (tab ? chrome.windows.update(tab.windowId, { focused: true }) : undefined))

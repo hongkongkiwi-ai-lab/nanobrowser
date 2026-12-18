@@ -1,5 +1,6 @@
 // The approval window for an external MCP client: shows what the client asks to do and lets the user approve or
 // decline it. The request details live in chrome.storage.session under the id in the page's query string.
+import '@src/ui/browser-api';
 interface ApprovalDetail {
   heading: string;
   lines: string[];

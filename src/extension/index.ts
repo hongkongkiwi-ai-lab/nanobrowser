@@ -1,4 +1,5 @@
-// The product's wiring in the service worker. Listener registration stays synchronous at worker start.
+// The product's wiring in the background worker. Listener registration stays synchronous at worker start.
+import '@src/ui/browser-api';
 import './panel';
 import { addFirstShortcuts } from './first-run';
 import { listenForPanels } from './panel-port';

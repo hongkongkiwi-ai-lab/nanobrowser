@@ -1,3 +1,4 @@
+import '@src/ui/browser-api';
 import { createRoot } from 'react-dom/client';
 import '@src/ui/index.css';
 import { watchSystemTheme } from '@src/ui/theme';

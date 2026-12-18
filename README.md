@@ -64,8 +64,8 @@ Nanobrowser is an open-source AI agent that works in your own browser. Tell it a
 
 ## 🌐 Browser Support
 
-- **Supported:** Chrome and Edge.
-- **Not supported:** Firefox, Safari, and other Chromium-based browsers (Opera, Arc, Brave and others). Nanobrowser may work in them, but they are not tested.
+- **Full support:** Chrome and Edge (and other Chromium browsers, such as Opera, Brave and Arc).
+- **Firefox and Safari:** the chat, providers, memory, voice settings, shortcuts, saved files and settings work. The test panel opens as a window. Page control (the browser control layer) needs Chrome's `chrome.debugger` API, which Firefox and Safari do not have, so the agent cannot click or type in pages there yet.
 
 ## 🛡️ You decide what the agent may do
 
@@ -126,7 +126,7 @@ You can also set a site to **Allow** (go ahead in both modes), **Ask** (ask in b
    cd nanobrowser
    corepack enable # skip if pnpm 10 is already installed
    pnpm install
-   pnpm build      # builds the extension into dist/
+   pnpm build      # Chrome build into dist/
    ```
 
 3. **Load it in Chrome or Edge:**
@@ -134,13 +134,21 @@ You can also set a site to **Allow** (go ahead in both modes), **Ask** (ask in b
    - Turn on `Developer mode` (top right).
    - Click `Load unpacked` and choose the `dist` folder.
 
+   **Firefox:** run `pnpm build:firefox`, open `about:debugging#/runtime/this-firefox`, click `Load Temporary Add-on`, and choose `.output/firefox/manifest.json`. Firefox opens the chat from the toolbar button as a sidebar.
+
+   **Safari:** run `pnpm build:safari`, then convert `.output/safari` with Xcode's `xcrun safari-web-extension-converter .output/safari` and build the Xcode project it makes.
+
+   **Every browser at once:** `pnpm build:all` writes Chrome to `dist/`, Edge to `.output/edge/`, Firefox to `.output/firefox/`, and Safari to `.output/safari/`.
+
 Then set it up and use it as in the Quick Start. To update, pull the latest source, run `pnpm build` again, and click the reload icon on the Nanobrowser card in the extensions page.
 
 ## 🛠️ Development
 
 ```bash
 pnpm dev               # run in development mode, reloads on changes; load dist/ in Chrome
+pnpm build:all         # build Chrome, Edge, Firefox and Safari
 pnpm zip               # make a release build as a zip file in dist-zip/
+pnpm zip:all           # zip every browser build into dist-zip/
 pnpm type-check        # check types
 pnpm lint              # check code style and import rules
 pnpm test              # run the unit tests

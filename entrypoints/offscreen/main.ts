@@ -1,3 +1,4 @@
+import '@src/ui/browser-api';
 // The offscreen document: it does the two things the worker cannot, turning text into a Blob and a URL for
 // chrome.downloads (revoked when the worker says the download ended) and playing audio. It uses only the runtime API.
 const urls = new Set<string>();
